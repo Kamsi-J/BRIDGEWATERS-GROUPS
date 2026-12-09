@@ -1583,27 +1583,25 @@ function renderStats(){
   const vis=evs(),nHalls=visHalls().length||1;
   const mEvts=vis.filter(e=>{const d=new Date(e.date+'T00:00:00');return d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth()});
   const totRev=vis.reduce((s,e)=>s+e.amount,0);
-  const mRev=mEvts.reduce((s,e)=>s+e.amount,0);
   const todayEvts=vis.filter(e=>e.date===ts);
   const occH=new Set(todayEvts.map(e=>e.hallId)).size;
   const upc=vis.filter(e=>e.date>=ts).sort((a,b)=>a.date.localeCompare(b.date));
-  const pipRev=upc.reduce((s,e)=>s+e.amount,0);
   const rStats={
     banqueting_manager:[
       {lbl:'Events This Month',val:mEvts.length,sub:'bookings confirmed'},
-      {lbl:'Revenue This Month',val:fmtMoney(mRev),sub:'total collected'},
+      {lbl:'Events Today',val:todayEvts.length,sub:'happening today'},
       {lbl:'Available Halls',val:nHalls-occH,sub:'free today'},
       {lbl:'Upcoming Events',val:upc.length,sub:'in the pipeline'},
     ],
     bdm:[
       {lbl:'Events This Month',val:mEvts.length,sub:'total bookings'},
-      {lbl:'Revenue This Month',val:fmtMoney(mRev),sub:'month-to-date'},
+      {lbl:'Events Today',val:todayEvts.length,sub:'happening today'},
       {lbl:'Halls Occupied Today',val:occH,sub:'of '+nHalls+' halls'},
-      {lbl:'Pipeline Revenue',val:fmtMoney(pipRev),sub:'upcoming bookings'},
+      {lbl:'Upcoming Events',val:upc.length,sub:'in the pipeline'},
     ],
     admin:[
       {lbl:'Total Events',val:vis.length,sub:'all time'},
-      {lbl:'Total Revenue',val:fmtMoney(totRev),sub:'all bookings'},
+      {lbl:'Upcoming Events',val:upc.length,sub:'scheduled ahead'},
       {lbl:'Halls Occupied Today',val:occH,sub:'of '+nHalls+' halls'},
       {lbl:'This Month',val:mEvts.length,sub:'events booked'},
     ],
