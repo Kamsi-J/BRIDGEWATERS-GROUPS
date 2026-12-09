@@ -311,6 +311,10 @@ button{font-family:inherit}
 .staff-role{font-size:13px;color:var(--muted);margin-top:2px}
 .staff-prop,.staff-email{font-size:14px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .staff-act .btn-ghost{height:34px;padding:0 12px;font-size:13px}
+.staff-act{display:flex;gap:8px;flex-wrap:wrap}
+.loc-checks{display:flex;flex-direction:column;gap:8px}
+.loc-checks label{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--ink-2);padding:9px 12px;border:1px solid var(--sky-100);border-radius:8px;cursor:pointer}
+.loc-checks input{width:16px;height:16px;accent-color:var(--navy,#13293b)}
 @media(max-width:800px){.staff-row{grid-template-columns:48px minmax(0,1fr) auto;row-gap:6px}.staff-prop,.staff-email{grid-column:2 / 4}}
 
 /* ── PASSWORD + INSTALL ────────────────────────────────────── */
@@ -832,7 +836,7 @@ button{font-family:inherit}
       </div>
       <div class="form-row">
         <div class="form-grp"><label class="form-lbl">Role *</label>
-          <select class="form-sel" id="st-role">
+          <select class="form-sel" id="st-role" onchange="stRoleChanged()">
             <option value="">Select role...</option>
             <option value="banqueting_manager">Banqueting Manager</option>
             <option value="bdm">BDM</option>
@@ -841,7 +845,7 @@ button{font-family:inherit}
             <option value="cashier">Cashier</option>
           </select>
         </div>
-        <div class="form-grp"><label class="form-lbl">Property assignment</label>
+        <div class="form-grp" id="st-prop-grp"><label class="form-lbl">Property assignment</label>
           <select class="form-sel" id="st-prop">
             <option value="">All properties (Admin and MD)</option>
             <option value="bw_hotel">Bridge Waters Hotel, Abuja</option>
@@ -852,6 +856,7 @@ button{font-family:inherit}
           </select>
         </div>
       </div>
+      <div class="form-grp" id="st-locs-grp" style="display:none"><label class="form-lbl">Cashier locations * (tick every location she covers)</label><div id="st-locs" class="loc-checks"></div></div>
       <div class="form-grp"><label class="form-lbl">Temporary password *</label><input class="form-input" id="st-pass" type="password" placeholder="Minimum 8 characters" autocomplete="new-password"></div>
       <div style="font-size:11px;color:var(--muted);margin-top:8px;padding:9px 11px;background:var(--sky-50);border-radius:8px;border:1px solid var(--sky-100);line-height:1.6">The account is active immediately, no email confirmation needed. Share the temporary password with the staff member and ask them to change it after first login.</div>
     </div>
@@ -874,6 +879,21 @@ button{font-family:inherit}
     <div class="modal-footer">
       <button class="btn-ghost" onclick="closeModal('pwModal')">Cancel</button>
       <button class="btn-primary" id="pwSubmitBtn" onclick="submitChangePw()">Save password</button>
+    </div>
+  </div>
+</div>
+
+<!-- Admin sets which locations a cashier covers -->
+<div class="modal-overlay" id="cashLocModal">
+  <div class="modal" style="max-width:460px">
+    <div class="modal-hdr"><span class="modal-ttl">Cashier locations</span><button class="modal-close" onclick="closeModal('cashLocModal')" aria-label="Close"><i class="ph-light ph-x"></i></button></div>
+    <div class="modal-body">
+      <p class="pw-note" style="margin:0 0 14px"><b id="cl-who"></b> sees and pays requisitions for the locations ticked below, and nothing else.</p>
+      <div id="cl-boxes" class="loc-checks"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('cashLocModal')">Cancel</button>
+      <button class="btn-primary" id="clSubmitBtn" onclick="submitCashierLocs()">Save locations</button>
     </div>
   </div>
 </div>
@@ -1036,7 +1056,7 @@ const KEY='bw_ev3';
 function loadEvts(){try{const s=localStorage.getItem(KEY);return s?JSON.parse(s):[]}catch{return[]}}
 function saveEvts(e){try{localStorage.setItem(KEY,JSON.stringify(e))}catch{}}
 
-let S={events:loadEvts(),role:'banqueting_manager',year:2026,month:10,page:'events',propertyId:null};
+let S={events:loadEvts(),role:'banqueting_manager',year:2026,month:10,page:'events',propertyId:null,locationIds:[]};
 
 // ── SUPABASE FUNCTIONS ────────────────────────────────────────
 // ── APPROVED-PHONE GATE ───────────────────────────────────────
@@ -1085,6 +1105,7 @@ async function initSupabase(){
       if(profile){
         S.role=profile.role;
         S.propertyId=profile.property_id||null;
+        S.locationIds=await fetchMyLocations(profile);
         document.getElementById('uName').textContent=profile.full_name||ROLES[profile.role].label;
         document.getElementById('uRolePill').textContent=ROLES[profile.role].label;
         document.getElementById('uAvatar').textContent=ROLES[profile.role].initials;
@@ -1276,6 +1297,13 @@ function changeRole(r){
 function updateLocPill(){
   const pill=document.getElementById('locPill');
   if(!pill)return;
+  if(S.role==='cashier'){
+    const names=S.locationIds.map(id=>PM[id]).filter(Boolean).map(p=>p.name+', '+p.city);
+    if(!names.length){pill.classList.remove('show');return;}
+    pill.textContent=names.length>2?names.length+' locations':names.join(' + ');
+    pill.title=names.join(', ');
+    pill.classList.add('show');return;
+  }
   if(!S.propertyId||S.role==='admin'||S.role==='md'){pill.classList.remove('show');return;}
   const prop=PM[S.propertyId];
   if(!prop){pill.classList.remove('show');return;}
@@ -1312,12 +1340,69 @@ function updateNavForRole(role){
 }
 
 let staffList=[];
+let cashLocs={};  // cashier user id -> [property ids], loaded for the admin
 async function fetchStaff(){
   if(!sb)return;
   try{
     const{data,error}=await sb.from('profiles').select('*').order('full_name');
     if(!error)staffList=data||[];
+    const r=await sb.from('cashier_locations').select('user_id,property_id');
+    if(!r.error){cashLocs={};(r.data||[]).forEach(x=>{(cashLocs[x.user_id]=cashLocs[x.user_id]||[]).push(x.property_id)});}
   }catch{}
+}
+
+// The locations a cashier covers. Falls back to the single location on her profile
+// if the cashier_locations table has not been created yet.
+async function fetchMyLocations(profile){
+  if(profile.role!=='cashier')return[];
+  try{
+    const{data,error}=await sb.from('cashier_locations').select('property_id').eq('user_id',profile.id);
+    if(!error)return(data||[]).map(x=>x.property_id);
+  }catch{}
+  return profile.property_id?[profile.property_id]:[];
+}
+
+const locChecks=(sel,name)=>PROPERTIES.map(p=>`<label><input type="checkbox" name="${name}" value="${p.id}"${sel.includes(p.id)?' checked':''}>${esc(p.name+', '+p.city)}</label>`).join('');
+const checkedLocs=name=>[...document.querySelectorAll(`input[name="${name}"]:checked`)].map(i=>i.value);
+
+function stRoleChanged(){
+  const c=document.getElementById('st-role').value==='cashier';
+  document.getElementById('st-locs-grp').style.display=c?'':'none';
+  document.getElementById('st-prop-grp').style.display=c?'none':'';
+  if(c&&!document.getElementById('st-locs').children.length)document.getElementById('st-locs').innerHTML=locChecks([],'st-loc');
+}
+
+let cashLocTarget=null;
+function openCashierLocs(id){
+  const p=staffList.find(x=>x.id===id);if(!p)return;
+  cashLocTarget=p;
+  document.getElementById('cl-who').textContent=p.full_name||'This cashier';
+  document.getElementById('cl-boxes').innerHTML=locChecks(cashLocs[id]||[],'cl-loc');
+  openModal('cashLocModal');
+}
+async function saveCashierLocs(uid,ids){
+  const del=await sb.from('cashier_locations').delete().eq('user_id',uid);
+  if(del.error)throw del.error;
+  if(ids.length){
+    const ins=await sb.from('cashier_locations').insert(ids.map(property_id=>({user_id:uid,property_id})));
+    if(ins.error)throw ins.error;
+  }
+  // keep the profile's own location in step (first ticked one) so older screens still show it
+  await sb.from('profiles').update({property_id:ids[0]||null}).eq('id',uid);
+}
+async function submitCashierLocs(){
+  if(!cashLocTarget)return;
+  const ids=checkedLocs('cl-loc');
+  if(!ids.length){showToast('Tick at least one location, or she will see no requisitions.','warn');return;}
+  const btn=document.getElementById('clSubmitBtn');btn.disabled=true;btn.textContent='Saving...';
+  try{
+    await saveCashierLocs(cashLocTarget.id,ids);
+    staffList=[];await fetchStaff();renderStaffPage();
+    closeModal('cashLocModal');
+    showToast('Locations saved for '+(cashLocTarget.full_name||'cashier'),'ok');
+  }catch(e){
+    showToast(/cashier_locations/i.test(e.message||'')?'The database needs the cashier locations table. Run migration_cashier_locations.sql in Supabase.':'Error: '+(e.message||'Could not save'),'err');
+  }finally{btn.disabled=false;btn.textContent='Save locations';}
 }
 
 function renderStaffPage(){
@@ -1329,8 +1414,11 @@ function renderStaffPage(){
   el.innerHTML=staffList.map(p=>{
     const role=ROLES[p.role]||{label:p.role||'Unknown',initials:'??'};
     const prop=p.property_id?PM[p.property_id]:null;
+    const isCash=p.role==='cashier';
+    const cl=(cashLocs[p.id]||[]).map(id=>PM[id]).filter(Boolean).map(x=>x.name+', '+x.city);
+    const propTxt=isCash?(cl.length?cl.join(' + '):'No location, sees nothing'):(prop?prop.name+', '+prop.city:'All properties');
     const initials=(p.full_name||'').split(' ').filter(Boolean).map(w=>w[0]).join('').toUpperCase().slice(0,2)||role.initials;
-    return`<div class="staff-row"><div class="staff-avatar">${esc(initials)}</div><div><div class="staff-name">${esc(p.full_name||'Unnamed')}</div><div class="staff-role">${esc(role.label)}</div></div><div class="staff-prop">${prop?esc(prop.name+', '+prop.city):'All properties'}</div><div class="staff-email">${esc(p.email||'')}</div><div class="staff-act"><button class="btn-ghost" onclick="openResetPw('${esc(p.id)}')"><i class="ph-light ph-key"></i>Reset password</button></div></div>`;
+    return`<div class="staff-row"><div class="staff-avatar">${esc(initials)}</div><div><div class="staff-name">${esc(p.full_name||'Unnamed')}</div><div class="staff-role">${esc(role.label)}</div></div><div class="staff-prop" title="${esc(propTxt)}">${esc(propTxt)}</div><div class="staff-email">${esc(p.email||'')}</div><div class="staff-act">${isCash?`<button class="btn-ghost" onclick="openCashierLocs('${esc(p.id)}')"><i class="ph-light ph-map-pin"></i>Locations</button>`:''}<button class="btn-ghost" onclick="openResetPw('${esc(p.id)}')"><i class="ph-light ph-key"></i>Reset password</button></div></div>`;
   }).join('');
 }
 
@@ -1340,6 +1428,8 @@ function openAddStaff(){
   document.getElementById('st-role').value='';
   document.getElementById('st-prop').value='';
   document.getElementById('st-pass').value='';
+  document.getElementById('st-locs').innerHTML='';
+  stRoleChanged();
   openModal('staffModal');
 }
 
@@ -1347,10 +1437,13 @@ async function submitNewStaff(){
   const name=document.getElementById('st-name').value.trim();
   const email=document.getElementById('st-email').value.trim();
   const role=document.getElementById('st-role').value;
-  const propId=document.getElementById('st-prop').value||null;
+  const isCash=role==='cashier';
+  const cashIds=isCash?checkedLocs('st-loc'):[];
+  const propId=isCash?(cashIds[0]||null):(document.getElementById('st-prop').value||null);
   const pass=document.getElementById('st-pass').value;
   if(!name||!email||!role||!pass){showToast('Please fill in all required fields.','warn');return;}
   if(pass.length<8){showToast('Password must be at least 8 characters.','warn');return;}
+  if(isCash&&!cashIds.length){showToast('Tick at least one location for the cashier.','warn');return;}
   const btn=document.getElementById('staffSubmitBtn');
   btn.disabled=true;btn.textContent='Creating...';
   try{
@@ -1361,6 +1454,7 @@ async function submitNewStaff(){
     const uid=data?.user?.id;
     if(uid){
       await sb.from('profiles').upsert({id:uid,full_name:name,role,email,property_id:propId||null},{onConflict:'id'});
+      if(isCash)await saveCashierLocs(uid,cashIds);
     }
     staffList=[];
     await fetchStaff();
@@ -1679,6 +1773,8 @@ async function fetchReqs(){
     reqs=data||[];
     saveReqsLocal();
   }catch{reqs=loadReqsLocal();}
+  // A cashier only works with her own locations (the database enforces this too)
+  if(S.role==='cashier')reqs=reqs.filter(r=>S.locationIds.includes(r.property_id));
 }
 
 // The 22 files a storekeeper must raise requisitions under
@@ -1691,9 +1787,9 @@ let reqLocFilter='';
 function setReqLocFilter(v){reqLocFilter=v;renderReqPage();}
 const propLabel=id=>{const p=PM[id];return p?p.name+', '+p.city:''};
 function locBadge(r){return r.property_id&&PM[r.property_id]?`<span class="req-loc">${esc(propLabel(r.property_id))}</span>`:`<span class="req-loc unset">Location not set</span>`}
-function locOptions(selected,placeholder,withNone){return`<option value="">${placeholder}</option>`+PROPERTIES.map(p=>`<option value="${p.id}"${p.id===selected?' selected':''}>${esc(p.name+', '+p.city)}</option>`).join('')+(withNone?`<option value="_none"${selected==='_none'?' selected':''}>Location not set</option>`:'');}
-// Admin, MD and cashier see every location, so they get the location filter
-const seesAllLocations=()=>S.role==='admin'||S.role==='md'||S.role==='cashier';
+function locOptions(selected,placeholder,withNone){const cash=S.role==='cashier';return`<option value="">${placeholder}</option>`+PROPERTIES.filter(p=>!cash||S.locationIds.includes(p.id)).map(p=>`<option value="${p.id}"${p.id===selected?' selected':''}>${esc(p.name+', '+p.city)}</option>`).join('')+(withNone&&!cash?`<option value="_none"${selected==='_none'?' selected':''}>Location not set</option>`:'');}
+// Admin and MD see every location; a cashier covering more than one location gets the filter too
+const seesAllLocations=()=>S.role==='admin'||S.role==='md'||(S.role==='cashier'&&S.locationIds.length>1);
 function fileOptions(selected,placeholder){return`<option value="">${placeholder||'Select a file'}</option>`+REQ_FILES.map(f=>`<option value="${esc(f)}"${f===selected?' selected':''}>${esc(f)}</option>`).join('');}
 
 // Inserts one or many requisitions in a single call (all or nothing)
@@ -1788,7 +1884,7 @@ function renderReqPage(){
   const el=document.getElementById('reqList');if(!el)return;
   if(!list.length){
     const what=currentReqTab==='all'?'':currentReqTab+' ';
-    el.innerHTML=`<div class="empty-req"><i class="ph-light ph-files"></i><div class="t">No ${what}requisitions</div><div style="font-size:14px">${raiser?'Select New requisition to raise one.':'Nothing here yet.'}</div></div>`;
+    el.innerHTML=`<div class="empty-req"><i class="ph-light ph-files"></i><div class="t">No ${what}requisitions</div><div style="font-size:14px">${raiser?'Select New requisition to raise one.':(role==='cashier'&&!S.locationIds.length?'No location is assigned to your account yet. Ask the admin to set it.':'Nothing here yet.')}</div></div>`;
     return;
   }
   el.innerHTML=`<div class="req-head"><span>Number</span><span>Requisition</span><span>Vendor</span><span class="r">Amount</span><span>Status</span></div>`+list.map(r=>{
