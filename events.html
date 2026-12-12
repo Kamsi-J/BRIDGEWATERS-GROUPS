@@ -1357,9 +1357,15 @@ async function fetchMyLocations(profile){
   if(profile.role!=='cashier')return[];
   try{
     const{data,error}=await sb.from('cashier_locations').select('property_id').eq('user_id',profile.id);
-    if(!error)return(data||[]).map(x=>x.property_id);
+    if(!error)return withBranchSiblings((data||[]).map(x=>x.property_id));
   }catch{}
-  return profile.property_id?[profile.property_id]:[];
+  return withBranchSiblings(profile.property_id?[profile.property_id]:[]);
+}
+// Oakland Hotel and Oakland Amusement Park count as one place for a cashier:
+// covering either one covers both (the database applies the same rule)
+function withBranchSiblings(ids){
+  const oak=['oak_enugu','oak_park'];
+  return ids.some(id=>oak.includes(id))?[...new Set([...ids,...oak])]:ids;
 }
 
 const locChecks=(sel,name)=>PROPERTIES.map(p=>`<label><input type="checkbox" name="${name}" value="${p.id}"${sel.includes(p.id)?' checked':''}>${esc(p.name+', '+p.city)}</label>`).join('');
