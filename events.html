@@ -1758,8 +1758,13 @@ function saveReqsLocal(){try{localStorage.setItem(REQ_KEY,JSON.stringify(reqs))}
 
 async function fetchReqFiles(){
   try{
-    const{data,error}=await sb.from('requisition_files').select('name').eq('active',true).order('sort_order');
-    if(!error&&data&&data.length)REQ_FILES=data.map(f=>f.name);
+    // branch column comes from migration_kitchen_lounge.sql; fall back to names only if it isn't there yet
+    let{data,error}=await sb.from('requisition_files').select('name,branch').eq('active',true).order('sort_order');
+    if(error)({data,error}=await sb.from('requisition_files').select('name').eq('active',true).order('sort_order'));
+    if(!error&&data&&data.length){
+      REQ_FILES=data.map(f=>f.name);
+      data.forEach(f=>{if('branch' in f)REQ_FILE_BRANCH[f.name]=f.branch||null;});
+    }
   }catch{}
 }
 
@@ -1775,9 +1780,21 @@ async function fetchReqs(){
   if(S.role==='cashier')reqs=reqs.filter(r=>S.locationIds.includes(r.property_id));
 }
 
-// The 22 files a storekeeper must raise requisitions under
+// The 23 files a storekeeper must raise requisitions under
 // Loaded from the requisition_files table; this built-in list is the fallback
-let REQ_FILES=['Kitchen Hotel','Kitchen Store','Kitchen Park','Disposable','Printing & Stationery','All Bakeries','Laundry','House Keeping','Bar Drinks','Staff Canteen','Cleaning & Sanitation','Ivy Water','Chivita','Coco Coal','Meat & Fish','Ice Cream','Ticket Paper','Inventory','Electrical','Other Maintenance','Diesel','Adlac'];
+let REQ_FILES=['Kitchen Hotel','Kitchen Store','Kitchen Park','Disposable','Printing & Stationery','All Bakeries','Laundry','House Keeping','Bar Drinks','Staff Canteen','Cleaning & Sanitation','Ivy Water','Chivita','Coco Coal','Meat & Fish','Ice Cream','Ticket Paper','Inventory','Electrical','Other Maintenance','Diesel','Adlac','Kitchen Lounge'];
+// Files that belong to one branch only (the rest are open to every location).
+// Loaded from requisition_files.branch; the database refuses a mismatch too.
+let REQ_FILE_BRANCH={'Kitchen Lounge':'oakland'};
+// Can a requisition for this location go under this file?
+const fileAllowed=(f,propId)=>{const b=REQ_FILE_BRANCH[f];return !b||(!!propId&&branchOf(propId)===b);};
+const filesFor=propId=>REQ_FILES.filter(f=>fileAllowed(f,propId));
+// Files worth offering in the list filter: every file for admin/MD, otherwise only those for the user's own locations
+function filterFiles(){
+  if(S.role==='admin'||S.role==='md'||S.role==='bdm')return REQ_FILES;
+  const locs=S.role==='cashier'?S.locationIds:[S.propertyId];
+  return REQ_FILES.filter(f=>locs.some(l=>fileAllowed(f,l)));
+}
 let reqFileFilter='';
 function setReqFileFilter(v){reqFileFilter=v;renderReqPage();}
 // Location: every requisition is stamped with the property of whoever raised it
@@ -1788,7 +1805,7 @@ function locBadge(r){return r.property_id&&PM[r.property_id]?`<span class="req-l
 function locOptions(selected,placeholder,withNone){const cash=S.role==='cashier';return`<option value="">${placeholder}</option>`+PROPERTIES.filter(p=>!cash||S.locationIds.includes(p.id)).map(p=>`<option value="${p.id}"${p.id===selected?' selected':''}>${esc(p.name+', '+p.city)}</option>`).join('')+(withNone&&!cash?`<option value="_none"${selected==='_none'?' selected':''}>Location not set</option>`:'');}
 // Admin and MD see every location; a cashier covering more than one location gets the filter too
 const seesAllLocations=()=>S.role==='admin'||S.role==='md'||(S.role==='cashier'&&S.locationIds.length>1);
-function fileOptions(selected,placeholder){return`<option value="">${placeholder||'Select a file'}</option>`+REQ_FILES.map(f=>`<option value="${esc(f)}"${f===selected?' selected':''}>${esc(f)}</option>`).join('');}
+function fileOptions(selected,placeholder,list){list=list||REQ_FILES;if(selected&&!list.includes(selected))list=[...list,selected];return`<option value="">${placeholder||'Select a file'}</option>`+list.map(f=>`<option value="${esc(f)}"${f===selected?' selected':''}>${esc(f)}</option>`).join('');}
 
 // Inserts one or many requisitions in a single call (all or nothing)
 async function createReqDB(payload){
@@ -1873,7 +1890,7 @@ function renderReqPage(){
     document.getElementById('reqFileFilterWrap').style.display=(filed||reqFileFilter)?'flex':'none';
     document.getElementById('reqLocFilterWrap').style.display=allLoc?'flex':'none';
     document.getElementById('reqFilter').style.display=((filed||reqFileFilter)||allLoc)?'flex':'none';
-    ff.innerHTML=fileOptions(reqFileFilter,'All files');
+    ff.innerHTML=fileOptions(reqFileFilter,'All files',filterFiles());
     document.getElementById('reqLocFilter').innerHTML=locOptions(reqLocFilter,'All locations',true);
   }
   renderReqTabs();
@@ -1918,7 +1935,7 @@ function openNewReq(){
   // Admin works across all locations, so she says which one this requisition is for
   const lg=document.getElementById('rqLocGrp');
   lg.style.display=S.role==='admin'?'':'none';
-  if(S.role==='admin')document.getElementById('rq-loc').innerHTML=locOptions(S.propertyId||'','Select a location');
+  if(S.role==='admin'){const sel=document.getElementById('rq-loc');sel.innerHTML=locOptions(S.propertyId||'','Select a location');sel.onchange=refreshReqFileLists;}
   addReqSection();
   calcReqTotal();
   openModal('reqModal');
@@ -1928,7 +1945,7 @@ function addReqSection(){
   const sec=document.createElement('div');
   sec.className='rq-sec';
   const multi=usesFiles();
-  sec.innerHTML=`${multi?`<div class="rq-sec-hdr"><div class="form-grp"><label class="form-lbl">File *</label><select class="form-sel rq-file" onchange="syncReqFiles()">${fileOptions('')}</select></div><button class="rq-sec-rm" type="button" onclick="removeReqSection(this)">Remove file</button></div>`:''}
+  sec.innerHTML=`${multi?`<div class="rq-sec-hdr"><div class="form-grp"><label class="form-lbl">File *</label><select class="form-sel rq-file" onchange="syncReqFiles()">${fileOptions('','Select a file',filesFor(reqFormLoc()))}</select></div><button class="rq-sec-rm" type="button" onclick="removeReqSection(this)">Remove file</button></div>`:''}
     <div class="req-sec-lbl">Items</div>
     <div class="item-hdr" style="font-size:12.5px;color:var(--muted);display:grid;grid-template-columns:1fr 76px 126px 130px 36px;gap:8px;padding:0 2px;margin-bottom:6px"><span>Description</span><span style="text-align:center">Qty</span><span style="text-align:right">Unit cost (₦)</span><span>Balance in store</span><span></span></div>
     <div class="rq-items"></div>
@@ -1950,13 +1967,28 @@ function addReqSection(){
 
 function removeReqSection(btn){btn.closest('.rq-sec').remove();updateReqSectionUi();calcReqTotal();syncReqFiles();}
 
+// Location this new requisition is for: the admin picks it, everyone else raises for their own
+const reqFormLoc=()=>S.role==='admin'?(document.getElementById('rq-loc')?.value||''):(S.propertyId||'');
+// Admin changed the location: offer only that location's files (e.g. Kitchen Lounge only for Oakland)
+function refreshReqFileLists(){
+  const list=filesFor(reqFormLoc());
+  let dropped=[];
+  document.querySelectorAll('#rqSections .rq-file').forEach(s=>{
+    const cur=s.value;
+    if(cur&&!list.includes(cur))dropped.push(cur);
+    s.innerHTML=fileOptions(list.includes(cur)?cur:'','Select a file',list);
+  });
+  if(dropped.length)showToast(dropped.join(', ')+' is not available for this location, pick another file','warn');
+  syncReqFiles();
+}
+
 // Hide files already chosen in another section so one file can't be raised twice
 function syncReqFiles(){
   const sels=[...document.querySelectorAll('#rqSections .rq-file')];
   const taken=sels.map(s=>s.value).filter(Boolean);
   sels.forEach(s=>{[...s.options].forEach(o=>{o.disabled=!!o.value&&o.value!==s.value&&taken.includes(o.value);});});
   const btn=document.getElementById('rqAddFileBtn');
-  if(btn)btn.disabled=taken.length>=REQ_FILES.length;
+  if(btn)btn.disabled=taken.length>=filesFor(reqFormLoc()).length;
 }
 function updateReqSectionUi(){
   const secs=document.querySelectorAll('#rqSections .rq-sec');
@@ -2007,6 +2039,7 @@ async function submitReq(){
     const vendor=sec.querySelector('.rq-vendor').value.trim();
     const tag=multi&&file?file+': ':'';
     if(multi&&!file){showToast('Select a file for every section','warn');return;}
+    if(multi&&!fileAllowed(file,locId)){showToast(file+' is only for the '+(REQ_FILE_BRANCH[file]==='oakland'?'Oakland':REQ_FILE_BRANCH[file])+' branch','warn');return;}
     if(!items.length){showToast(tag+'add at least one item','warn');return;}
     if(!vendor){showToast(tag+'enter the vendor name','warn');return;}
     const row={purpose,items,total_amount:items.reduce((s,it)=>s+it.total,0),vendor_name:vendor,vendor_bank:sec.querySelector('.rq-bank').value.trim(),vendor_account_no:sec.querySelector('.rq-accno').value.trim(),vendor_account_name:sec.querySelector('.rq-accname').value.trim(),notes,raised_by:currentUser?.id||null,raised_by_name:document.getElementById('uName').textContent,raised_by_role:S.role,status:'pending',admin_notes:'',md_query:''};
@@ -2022,7 +2055,7 @@ async function submitReq(){
     showToast((rows.length>1?rows.length+' requisitions':'Requisition')+(goesStraightToCashier()?' sent to the cashier':' submitted'),'ok');renderReqPage();
   }catch(e){
     const m=String(e.message||e);
-    showToast(/property_id/i.test(m)?'The database needs the location column. Run migration_hall_prices.sql in Supabase.':/\b(file|batch_id)\b/i.test(m)?'The database needs the new file column. Run migration_requisition_files.sql in Supabase.':'Error: '+m,'err');
+    showToast(/only for the/i.test(m)?m:/property_id/i.test(m)?'The database needs the location column. Run migration_hall_prices.sql in Supabase.':/\b(file|batch_id)\b/i.test(m)?'The database needs the new file column. Run migration_requisition_files.sql in Supabase.':'Error: '+m,'err');
   }
 }
 
@@ -2093,7 +2126,7 @@ function openReqDetail(id){
   if(editable){
     body=`${queryHtml}
     <div class="form-grp" style="margin-top:8px"><label class="form-lbl" for="ed-purpose">Title</label><input class="form-input" id="ed-purpose" value="${esc(r.purpose)}"></div>
-    ${r.file?`<div class="form-grp"><label class="form-lbl" for="ed-file">File</label><select class="form-sel" id="ed-file">${fileOptions(r.file)}</select></div>`:''}
+    ${r.file?`<div class="form-grp"><label class="form-lbl" for="ed-file">File</label><select class="form-sel" id="ed-file">${fileOptions(r.file,'Select a file',filesFor(r.property_id))}</select></div>`:''}
     <div class="req-sec-lbl" style="margin-top:22px">Items <span>Add, remove or adjust</span></div>
     <div class="item-hdr" style="font-size:12.5px;color:var(--muted);display:grid;grid-template-columns:1fr 76px 126px 130px 36px;gap:8px;padding:0 2px;margin-bottom:6px"><span>Description</span><span style="text-align:center">Qty</span><span style="text-align:right">Unit cost</span><span>Balance in store</span><span></span></div>
     <div id="edItems">${(r.items||[]).map(edRowHtml).join('')}</div>
