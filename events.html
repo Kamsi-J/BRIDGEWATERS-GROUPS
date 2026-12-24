@@ -373,6 +373,53 @@ button{font-family:inherit}
 .park-add{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:16px 6px}
 .park-add input{height:38px}
 
+/* Payroll page */
+.pay-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:18px 0 22px}
+.pay-bar .grow{flex:1}
+.pay-bar input,.pay-bar select{height:38px}
+.pay-bar button{height:38px;padding:0 14px}
+.pay-chips{display:flex;gap:8px;flex-wrap:wrap}
+.pay-chips button{height:36px;padding:0 14px}
+.pay-chips button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.pay-tbl tr.click{cursor:pointer}
+.pay-tbl tr.click:hover td{background:var(--canvas)}
+.pay-tbl .sub{font-size:12.5px;color:var(--muted);margin-top:2px}
+.pay-tag{display:inline-block;font-size:11.5px;padding:2px 7px;border-radius:var(--r);border:1px solid var(--line-2);color:var(--ink-2);margin-left:6px;vertical-align:1px}
+.pay-tag.own{border-color:var(--azure);color:var(--azure)}
+.pay-tag.bad{border-color:var(--warn);color:var(--warn);background:var(--warn-bg)}
+.pay-tag.left{color:var(--muted)}
+.pay-note{font-size:13.5px;color:var(--muted);line-height:1.6;max-width:680px}
+.pay-warn{font-size:13.5px;color:var(--warn);background:var(--warn-bg);padding:10px 14px;border-radius:var(--r);margin-bottom:16px;line-height:1.55}
+.pay-modal{max-width:760px}
+.pay-diff h4{font-size:15px;font-weight:500;color:var(--ink);margin:22px 0 8px}
+.pay-diff label{display:flex;gap:10px;align-items:flex-start;padding:8px 4px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}
+.pay-diff label input{margin-top:3px}
+.pay-diff .chg{color:var(--muted);font-size:13px}
+.pay-lines{border-top:1px solid var(--ink);margin-bottom:12px}
+.pay-line{display:flex;gap:12px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line);font-size:14px}
+.pay-line .grow{flex:1}
+.pay-add{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pay-add input,.pay-add select{height:38px}
+.pay-rate-in{display:flex;gap:6px;justify-content:flex-end;align-items:center;flex-wrap:nowrap}
+.pay-rate-in input{width:100px;height:36px}
+.pay-rate-in button{height:36px;padding:0 12px}
+.pay-hist td{font-size:13px;color:var(--muted);background:var(--canvas)}
+
+.pay-checks{border-top:1px solid var(--ink)}
+.pay-check{padding:12px 6px 12px 14px;border-bottom:1px solid var(--line);border-left:3px solid var(--line-2);font-size:14px;line-height:1.5}
+.pay-check div{color:var(--muted);font-size:13.5px;margin-top:2px}
+.pay-check.warn{border-left-color:var(--warn)}
+.pay-check.bad{border-left-color:var(--bad)}
+.pay-check.info{border-left-color:var(--azure)}
+.pay-scroll{overflow-x:auto;margin-bottom:40px}
+.pay-run{font-size:13px;min-width:980px}
+.pay-run td:nth-child(2){min-width:200px}
+.pay-run th{white-space:normal;line-height:1.25;vertical-align:bottom}
+.pay-run td.n{padding-left:4px;padding-right:4px}
+.pay-run td,.pay-run th{padding:10px 6px}
+.pay-run tr.tot td{font-weight:500;border-top:1px solid var(--ink);color:var(--ink)}
+.pay-run tr.neg td{background:var(--warn-bg)}
+
 /* Shown to staff on a phone that hasn't been approved */
 .gate{position:fixed;inset:0;z-index:300;background:var(--deep);display:none;align-items:center;justify-content:center;padding:28px;overflow:auto}
 .gate.show{display:flex}
@@ -631,6 +678,10 @@ button{font-family:inherit}
       <div class="nav-icon"><i class="ph-light ph-ticket"></i></div>
       <div class="nav-txt"><span>Amusement park</span></div>
     </div>
+    <div class="nav-item" id="navPayroll" data-page="payroll" style="display:none" onclick="switchPage('payroll');closeMobSidebar()">
+      <div class="nav-icon"><i class="ph-light ph-money"></i></div>
+      <div class="nav-txt"><span>Payroll</span></div>
+    </div>
     <div class="nav-item" id="navStaff" style="display:none">
       <div class="nav-icon"><i class="ph-light ph-users-three"></i></div>
       <div class="nav-txt"><span>HR and staff</span></div>
@@ -771,7 +822,20 @@ button{font-family:inherit}
     </div>
     <div id="parkBody"></div>
   </div>
+
+  <div class="content" id="pagePayroll" style="display:none">
+    <div id="payBody"></div>
+  </div>
 </main>
+</div>
+
+<!-- Payroll modal (person, upload, new rate) -->
+<div class="modal-overlay sheet" id="payModal">
+  <div class="modal pay-modal">
+    <div class="modal-hdr"><span class="modal-ttl" id="payModalTtl"></span><button class="modal-close" onclick="closeModal('payModal')" aria-label="Close"><i class="ph-light ph-x"></i></button></div>
+    <div class="modal-body" id="payModalBody"></div>
+    <div class="modal-footer" id="payModalFoot"></div>
+  </div>
 </div>
 
 <!-- Requisition Create Modal -->
@@ -1306,9 +1370,10 @@ function switchPage(p){
   document.getElementById('pageStaff').style.display=p==='staff'?'':'none';
   document.getElementById('pageDevices').style.display=p==='devices'?'':'none';
   document.getElementById('pagePark').style.display=p==='park'?'':'none';
+  document.getElementById('pagePayroll').style.display=p==='payroll'?'':'none';
   document.getElementById('evToolbar').style.display=p==='events'?'flex':'none';
   document.getElementById('calGrid').dataset.canbooking=ROLES[S.role].canBook&&p==='events'?'1':'';
-  const titles={dashboard:'Executive overview',events:'Event booking',requisitions:'Requisitions',staff:'HR and staff',devices:'Approved phones',park:'Amusement park'};
+  const titles={dashboard:'Executive overview',events:'Event booking',requisitions:'Requisitions',staff:'HR and staff',devices:'Approved phones',park:'Amusement park',payroll:'Payroll'};
   if(p==='dashboard')renderDashboard();
   document.getElementById('pageTitle').textContent=titles[p]||'Event Booking';
   if(p==='events'){showMapSection(S.role==='admin'||S.role==='md');}
@@ -1320,6 +1385,7 @@ function switchPage(p){
   if(p==='staff')renderStaffPage();
   if(p==='devices')loadDevicesPage();
   if(p==='park')loadParkPage();
+  if(p==='payroll')loadPayrollPage();
 }
 
 function changeRole(r){
@@ -1369,6 +1435,8 @@ function updateNavForRole(role){
   if(navDev)navDev.style.display=(role==='admin'||role==='md')?'':'none';
   const navPark=document.getElementById('navPark');
   if(navPark)navPark.style.display=(role==='admin'||role==='md')?'':'none';
+  const navPay=document.getElementById('navPayroll');
+  if(navPay)navPay.style.display=(role==='admin'||role==='md')?'':'none';
   const navStaff=document.getElementById('navStaff');
   if(!navStaff)return;
   if(role==='admin'){
@@ -2724,6 +2792,1084 @@ async function parkAddRide(){
   if(pr.error){showToast('Error: '+pr.error.message,'err');return;}
   showToast(name+' added.','ok');
   loadParkPage();
+}
+
+// ── PAYROLL (phase 1: staff list, salary rates, each person's pay) ─────────
+// Admin and MD only. HR provides the staff list (uploaded here until the HR platform
+// writes it directly). Needs migration_payroll.sql.
+const PAY_SUBS=[{id:'bridgewaters',name:'Bridge Waters',short:'BW'},{id:'oaklands',name:'Oaklands',short:'OAK'},{id:'placia',name:'Placia',short:'PL'}];
+const PAY_SUB=Object.fromEntries(PAY_SUBS.map(x=>[x.id,x]));
+// Job titles as they appear on the admin's sheets -> the title used in the rate table
+const PAY_TITLE_ALIASES={
+  'group accouctant':'Group accountant','group accountant':'Group accountant','gm admin':'Admin','admin':'Admin',
+  'group hrm':'Group HR','group hr':'Group HR','gm':'General manager','general manager':'General manager',
+  'audit manager':'Auditor','auditor':'Auditor','media':'Social media','social media':'Social media',
+  'park cashier':'Ticketing cashier','ticketing cashier':'Ticketing cashier','store keeper':'Store keeper','storekeeper':'Store keeper','store':'Store keeper',
+  'assistant/cook':'Assistant cook','assistant cook':'Assistant cook','house keeper':'Housekeeper','housekeeper':'Housekeeper',
+  'hotel cleaner':'Cleaner','cleaner':'Cleaner','laundry man':'Laundry','laundry':'Laundry','pool att.':'Pool attendant','pool att':'Pool attendant',
+  'kitchen ass/waitress':'Kitchen assistant / waitress','kitchen assistant/waitress':'Kitchen assistant / waitress',
+  'f&b':'F&B','f&b boy':'F&B','f&b boys':'F&B','f&b manager':'F&B manager','supervisor':'Kitchen supervisor',
+  'portal':'Porter','portals':'Porter','porter':'Porter','receptionist':'Receptionist','reception':'Receptionist',
+};
+let payTab='run',paySubF='all',payQ='',payShowLeft=false,payState=null,payOpenHist={};
+const payMonthNow=()=>lagosDay().slice(0,8)+'01';
+let payMonth=payMonthNow();
+const payMonthLbl=m=>new Date(m+'T12:00:00').toLocaleDateString('en-GB',{month:'long',year:'numeric'});
+const payMonthOpts=sel=>{
+  const out=[];const d=new Date(payMonthNow()+'T12:00:00');d.setMonth(d.getMonth()-6);
+  for(let i=0;i<13;i++){const m=d.toISOString().slice(0,8)+'01';out.push(`<option value="${m}"${m===sel?' selected':''}>${payMonthLbl(m)}</option>`);d.setMonth(d.getMonth()+1);}
+  return out.join('');
+};
+const payKey=t=>String(t||'').trim().toLowerCase().replace(/\s+/g,' ');
+const payNameKey=n=>String(n||'').toUpperCase().replace(/[^A-Z ]/g,' ').replace(/\s+/g,' ').trim();
+const payMask=a=>a?'••••'+String(a).slice(-4):'';
+const payNum=v=>{const n=Number(String(v??'').replace(/[^0-9.]/g,''));return isFinite(n)?Math.round(n):0;};
+const payTitleCase=t=>String(t||'').toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase()).replace(/\bF&b\b/,'F&B').replace(/\bBdm\b/,'BDM');
+function payCanonTitle(raw){
+  const k=payKey(raw);if(!k)return '';
+  const known=payState?[...new Set(payState.rates.map(r=>r.job_title))]:[];
+  const hit=known.find(t=>payKey(t)===k);if(hit)return hit;
+  if(PAY_TITLE_ALIASES[k])return PAY_TITLE_ALIASES[k];
+  return payTitleCase(raw.trim());
+}
+
+async function loadPayrollPage(){
+  const body=document.getElementById('payBody');
+  if(!payState)body.innerHTML='<p style="color:var(--muted);font-size:14px">Loading...</p>';
+  try{
+    const [st,rt,ln]=await Promise.all([
+      sb.from('payroll_staff').select('*').order('full_name'),
+      sb.from('pay_rates').select('*').order('effective_from',{ascending:false}),
+      sb.from('staff_pay_lines').select('*').order('effective_from'),
+    ]);
+    const err=st.error||rt.error||ln.error;if(err)throw err;
+    payState={staff:st.data,rates:rt.data,lines:ln.data};
+    await payLoadExtras();
+    if(!payState.p2missing)await payLoadRun();
+    renderPayroll();
+  }catch(e){
+    if(/payroll_|pay_rates|staff_pay_lines|does not exist|schema cache/i.test(e.message||''))
+      body.innerHTML=`<div class="empty-req"><i class="ph-light ph-money"></i><div class="t">Payroll is not set up yet</div><p>Run <b>migration_payroll.sql</b> once in the Supabase SQL Editor, then reload this page.</p></div>`;
+    else body.innerHTML=`<div class="empty-req"><i class="ph-light ph-warning-circle"></i><div class="t">Could not load payroll</div><p>${esc(e.message||'Unknown error')}</p></div>`;
+  }
+}
+
+// The rate for a job title in a subsidiary for a month: a rate for that subsidiary beats one for all
+function payRateFor(title,sub,month){
+  const k=payKey(title);if(!k)return null;
+  const ok=payState.rates.filter(r=>payKey(r.job_title)===k&&r.effective_from<=month);
+  return ok.find(r=>r.subsidiary===sub)||ok.find(r=>!r.subsidiary)||null;
+}
+function payLinesFor(staffId,month){
+  return payState.lines.filter(l=>l.staff_id===staffId&&l.effective_from<=month&&(!l.effective_to||l.effective_to>=month));
+}
+// A person's pay for a month: their own pay lines if they have any, else the rate for their job
+function payFor(p,month){
+  const own=payLinesFor(p.id,month);
+  if(own.length)return{source:'own',lines:own.map(l=>({sub:l.subsidiary,kind:l.kind,amount:Number(l.amount),id:l.id,note:l.note})),total:own.reduce((a,l)=>a+Number(l.amount),0)};
+  const r=payRateFor(p.job_title,p.subsidiary,month);
+  if(r)return{source:'rate',rate:r,lines:[{sub:p.subsidiary,kind:'salary',amount:Number(r.amount)}],total:Number(r.amount)};
+  return{source:'none',lines:[],total:0};
+}
+function payActiveIn(p,month){
+  if(p.status==='left'&&!p.exit_date)return false;
+  if(p.exit_date&&p.exit_date<month)return false;
+  return true;
+}
+
+function renderPayroll(){
+  const body=document.getElementById('payBody');if(!body||!payState)return;
+  const tab=(k,l)=>`<button class="req-tab${payTab===k?' active':''}" onclick="payTab='${k}';payQ='';${k==='run'?'loadPayrollPage()':'renderPayroll()'}">${l}</button>`;
+  let h=`<div class="pay-note" style="margin-bottom:14px">Salaries for Bridge Waters (Enugu), Oaklands and Placia. HR provides the staff list; you set the pay. Only the admin and the MD can see this page.</div>
+  <div class="req-tabs">${tab('run','Monthly payroll')}${tab('staff','Staff and pay')}${tab('rates','Salary rates')}${tab('loans','Loans')}</div>
+  <div class="pay-bar"><label class="form-lbl" style="margin:0">Month</label><select class="form-sel" onchange="payMonth=this.value;${payTab==='run'?'loadPayrollPage()':'renderPayroll()'}" style="max-width:200px">${payMonthOpts(payMonth)}</select></div>`;
+  h+=payTab==='run'?payRunView():payTab==='staff'?payStaffView():payTab==='rates'?payRatesView():payLoansView();
+  body.innerHTML=h;
+}
+
+function payStaffView(){
+  const {staff}=payState;const m=payMonth;
+  const chip=(k,l)=>`<button class="btn-ghost${paySubF===k?' on':''}" onclick="paySubF='${k}';renderPayroll()">${l}</button>`;
+  const q=payQ.trim().toLowerCase();
+  const inMonth=staff.filter(p=>payActiveIn(p,m));
+  let list=staff.filter(p=>payShowLeft||payActiveIn(p,m));
+  if(paySubF!=='all')list=list.filter(p=>p.subsidiary===paySubF||payFor(p,m).lines.some(l=>l.sub===paySubF));
+  if(q)list=list.filter(p=>(p.full_name+' '+(p.job_title||'')+' '+(p.unit||'')).toLowerCase().includes(q));
+  // Pay bill: what each subsidiary pays this month (group staff split across subsidiaries)
+  const bill={bridgewaters:0,oaklands:0,placia:0};let noRate=[],noAcct=[];
+  for(const p of inMonth){const f=payFor(p,m);f.lines.forEach(l=>bill[l.sub]+=l.amount);if(f.source==='none')noRate.push(p);if(!p.account_no)noAcct.push(p);}
+  const subs=paySubF==='all'?PAY_SUBS:[PAY_SUB[paySubF]];
+  const headcount=paySubF==='all'?inMonth.length:inMonth.filter(p=>p.subsidiary===paySubF).length;
+  const billTot=subs.reduce((a,s)=>a+bill[s.id],0);
+  let h=`<div class="pay-bar"><div class="pay-chips">${chip('all','All')}${PAY_SUBS.map(s=>chip(s.id,s.name)).join('')}</div>
+    <span class="grow"></span>
+    <button class="btn-ghost" onclick="payOpenUpload()"><i class="ph-light ph-upload-simple"></i> Upload HR staff list</button>
+    <button class="btn-primary" onclick="payOpenPerson(null)"><i class="ph-light ph-plus"></i> Add person</button></div>`;
+  if(!staff.length)return h+`<div class="empty-req"><i class="ph-light ph-users-three"></i><div class="t">No staff yet</div><p>Upload HR's list of current staff to start. <a href="#" onclick="payTemplate();return false">Download the template</a> for HR to fill in.</p></div>`;
+  h+=`<div class="stats-grid">
+    <div class="stat-card"><div class="stat-lbl">Staff</div><div class="stat-val">${headcount}</div><div class="stat-sub">On the payroll in ${esc(payMonthLbl(m))}</div></div>
+    <div class="stat-card"><div class="stat-lbl">Monthly pay bill</div><div class="stat-val">${fmtMoney(billTot)}</div><div class="stat-sub">${nairaFull(billTot)} before adjustments</div></div>
+    <div class="stat-card"><div class="stat-lbl">No pay set</div><div class="stat-val">${noRate.length}</div><div class="stat-sub">Job title has no rate</div></div>
+    <div class="stat-card"><div class="stat-lbl">No bank account</div><div class="stat-val">${noAcct.length}</div><div class="stat-sub">Can't go on the bank schedule</div></div>
+  </div>`;
+  if(paySubF==='all')h+=`<div class="pay-note" style="margin:-26px 0 26px">${PAY_SUBS.map(s=>`${esc(s.name)} pays ${nairaFull(bill[s.id])}`).join(' · ')}</div>`;
+  if(noRate.length)h+=`<div class="pay-warn"><b>${noRate.length} ${noRate.length===1?'person has':'people have'} no pay:</b> ${noRate.slice(0,6).map(p=>esc(p.full_name)+' ('+esc(p.job_title||'no job title')+')').join(', ')}${noRate.length>6?' and more':''}. Add a rate for the job title, or set their own amount.</div>`;
+  h+=`<div class="pay-bar" style="margin-top:0"><input class="form-input" placeholder="Search name, job or unit" value="${esc(payQ)}" oninput="payQ=this.value;payRedrawList()" id="payQ" style="max-width:300px">
+    <label style="font-size:14px;display:flex;gap:6px;align-items:center"><input type="checkbox" ${payShowLeft?'checked':''} onchange="payShowLeft=this.checked;renderPayroll()"> Show people who have left</label></div>
+    <div id="payList">${payListHtml(list)}</div>`;
+  return h;
+}
+function payRedrawList(){
+  // Redraw only the table so the search box keeps focus
+  const m=payMonth,q=payQ.trim().toLowerCase();
+  let list=payState.staff.filter(p=>payShowLeft||payActiveIn(p,m));
+  if(paySubF!=='all')list=list.filter(p=>p.subsidiary===paySubF||payFor(p,m).lines.some(l=>l.sub===paySubF));
+  if(q)list=list.filter(p=>(p.full_name+' '+(p.job_title||'')+' '+(p.unit||'')).toLowerCase().includes(q));
+  document.getElementById('payList').innerHTML=payListHtml(list);
+}
+function payListHtml(list){
+  const m=payMonth;
+  if(!list.length)return '<div class="dev-empty">Nobody matches.</div>';
+  return `<table class="park-tbl pay-tbl"><tr><th>Name</th><th>Subsidiary / unit</th><th>Account</th><th class="n">Pay for ${esc(payMonthLbl(m))}</th></tr>
+  ${list.map(p=>{
+    const f=payFor(p,m);const gone=!payActiveIn(p,m);
+    const tag=gone?'<span class="pay-tag left">Left</span>':f.source==='own'?'<span class="pay-tag own">Own amount</span>':f.source==='none'?'<span class="pay-tag bad">No rate</span>':'';
+    const split=f.lines.length>1?`<div class="sub">${f.lines.map(l=>PAY_SUB[l.sub].short+' '+nairaFull(l.amount)+(l.kind==='allowance'?' allowance':'')).join(' · ')}</div>`:'';
+    return `<tr class="click${gone?' park-off':''}" onclick="payOpenPerson('${p.id}')">
+      <td><div>${esc(p.full_name)}</div><div class="sub">${esc(p.job_title||'No job title')}</div></td>
+      <td>${esc(PAY_SUB[p.subsidiary]?.name||p.subsidiary)}<div class="sub">${esc(p.unit||'')}</div></td>
+      <td>${p.account_no?esc(payMask(p.account_no)):'<span class="pay-tag bad">None</span>'}</td>
+      <td class="n">${f.source==='none'?'—':nairaFull(f.total)}${tag}${split}</td></tr>`;}).join('')}</table>`;
+}
+
+// ── Salary rates ──
+function payRatesView(){
+  const m=payMonth;
+  // Current rate per title+subsidiary for the month, plus later scheduled changes
+  const groups={};
+  for(const r of payState.rates){const k=payKey(r.job_title)+'|'+(r.subsidiary||'*');(groups[k]=groups[k]||[]).push(r);}
+  const rows=Object.values(groups).map(rs=>{
+    rs.sort((a,b)=>b.effective_from.localeCompare(a.effective_from));
+    return{title:rs[0].job_title,sub:rs[0].subsidiary,cur:rs.find(r=>r.effective_from<=m)||null,next:rs.find(r=>r.effective_from>m)||null,all:rs};
+  }).sort((a,b)=>a.title.localeCompare(b.title)||(a.sub||'').localeCompare(b.sub||''));
+  const active=payState.staff.filter(p=>payActiveIn(p,m));
+  const onRate=row=>active.filter(p=>{const f=payFor(p,m);return f.source==='rate'&&f.rate&&payKey(f.rate.job_title)===payKey(row.title)&&(f.rate.subsidiary||null)===(row.sub||null);}).length;
+  let h=`<div class="pay-note" style="margin-bottom:18px">The salary for each job. A rate for one subsidiary overrides the rate for all subsidiaries. A change applies from the month you choose; earlier months keep the old rate. People with their own amount (set on their page) don't follow these rates.</div>
+  <div class="pay-bar" style="margin-top:0"><span class="grow"></span><button class="btn-primary" onclick="payOpenNewRate()"><i class="ph-light ph-plus"></i> Add a rate</button></div>
+  <table class="park-tbl pay-tbl"><tr><th>Job title</th><th>Applies to</th><th class="n">Rate in ${esc(payMonthLbl(m))}</th><th class="n">Staff</th><th class="n">Change from ${esc(payMonthLbl(m))}</th></tr>`;
+  payRateRows=rows;
+  rows.forEach((r,ri)=>{
+    const kid='r'+ri,k=payKey(r.title)+'|'+(r.sub||'*');
+    const note=(r.cur||r.next||r.all[0]).note;
+    h+=`<tr${!r.cur?' class="park-off"':''}><td>${esc(r.title)}${note?`<div class="sub">${esc(note)}</div>`:''}</td>
+      <td>${r.sub?esc(PAY_SUB[r.sub].name):'All subsidiaries'}</td>
+      <td class="n">${r.cur?nairaFull(r.cur.amount):'Not yet'}<div class="sub">${r.cur?'since '+esc(payMonthLbl(r.cur.effective_from)):''}${r.next?` → ${nairaFull(r.next.amount)} from ${esc(payMonthLbl(r.next.effective_from))}`:''}</div></td>
+      <td class="n">${onRate(r)}</td>
+      <td><div class="pay-rate-in"><input class="form-input" id="pr-${kid}" inputmode="numeric" placeholder="₦">
+        <button class="btn-primary" onclick="paySetRate(${ri})">Save</button>
+        <button class="btn-ghost" onclick="payToggleHist(${ri})" title="Show history" aria-label="Show history"><i class="ph-light ph-clock-counter-clockwise"></i></button></div></td></tr>`;
+    if(payOpenHist[k])h+=r.all.map(x=>`<tr class="pay-hist"><td colspan="2">From ${esc(payMonthLbl(x.effective_from))}${x.note?' · '+esc(x.note):''}</td><td class="n">${nairaFull(x.amount)}</td><td colspan="2" class="n">set ${esc(new Date(x.created_at).toLocaleDateString('en-GB'))}</td></tr>`).join('');
+  });
+  return h+'</table>';
+}
+let payRateRows=[];
+function payToggleHist(ri){const r=payRateRows[ri];if(!r)return;const k=payKey(r.title)+'|'+(r.sub||'*');payOpenHist[k]=!payOpenHist[k];renderPayroll();}
+async function paySetRate(ri){
+  const row=payRateRows[ri];if(!row)return;
+  const title=row.title,sub=row.sub;
+  const n=payNum(document.getElementById('pr-r'+ri)?.value);
+  if(!n){showToast('Type the new rate first.','warn');return;}
+  const from=payMonth;
+  const where=sub?PAY_SUB[sub].name:'all subsidiaries';
+  if(!confirm(`${title} (${where}): ${nairaFull(n)} a month from ${payMonthLbl(from)}?`))return;
+  const ex=payState.rates.find(r=>payKey(r.job_title)===payKey(title)&&(r.subsidiary||'')===(sub||'')&&r.effective_from===from);
+  const res=ex?await sb.from('pay_rates').update({amount:n}).eq('id',ex.id)
+             :await sb.from('pay_rates').insert({job_title:title,subsidiary:sub||null,amount:n,effective_from:from});
+  if(res.error){showToast('Error: '+res.error.message,'err');return;}
+  showToast(`${title}: ${nairaFull(n)} from ${payMonthLbl(from)}.`,'ok');
+  loadPayrollPage();
+}
+function payOpenNewRate(){
+  document.getElementById('payModalTtl').textContent='Add a rate';
+  const titles=[...new Set([...payState.rates.map(r=>r.job_title),...payState.staff.map(p=>p.job_title).filter(Boolean)])].sort();
+  document.getElementById('payModalBody').innerHTML=`
+    <div class="form-grp"><label class="form-lbl">Job title *</label><input class="form-input" id="nr-title" list="nr-titles" placeholder="e.g. Steward"><datalist id="nr-titles">${titles.map(t=>`<option value="${esc(t)}">`).join('')}</datalist></div>
+    <div class="form-row"><div class="form-grp"><label class="form-lbl">Applies to</label><select class="form-sel" id="nr-sub"><option value="">All subsidiaries</option>${PAY_SUBS.map(s=>`<option value="${s.id}">${esc(s.name)} only</option>`).join('')}</select></div>
+    <div class="form-grp"><label class="form-lbl">Monthly amount (₦) *</label><input class="form-input" id="nr-amt" inputmode="numeric"></div></div>
+    <div class="form-row"><div class="form-grp"><label class="form-lbl">From</label><select class="form-sel" id="nr-from">${payMonthOpts(payMonth)}</select></div>
+    <div class="form-grp"><label class="form-lbl">Note (optional)</label><input class="form-input" id="nr-note"></div></div>`;
+  document.getElementById('payModalFoot').innerHTML=`<button class="btn-ghost" onclick="closeModal('payModal')">Cancel</button><button class="btn-primary" onclick="paySaveNewRate()">Save rate</button>`;
+  openModal('payModal');
+}
+async function paySaveNewRate(){
+  const title=payCanonTitle(document.getElementById('nr-title').value);
+  const sub=document.getElementById('nr-sub').value||null;
+  const amount=payNum(document.getElementById('nr-amt').value);
+  const from=document.getElementById('nr-from').value;
+  const note=document.getElementById('nr-note').value.trim()||null;
+  if(!title||!amount){showToast('Type the job title and the amount.','warn');return;}
+  if(payState.rates.some(r=>payKey(r.job_title)===payKey(title)&&(r.subsidiary||null)===sub&&r.effective_from===from)){showToast('That rate already exists for that month. Change it in the table instead.','warn');return;}
+  const{error}=await sb.from('pay_rates').insert({job_title:title,subsidiary:sub,amount,effective_from:from,note});
+  if(error){showToast('Error: '+error.message,'err');return;}
+  closeModal('payModal');showToast(title+' added.','ok');loadPayrollPage();
+}
+
+// ── One person: details and pay ──
+function payOpenPerson(id){
+  const p=id?payState.staff.find(x=>x.id===id):{subsidiary:paySubF!=='all'?paySubF:'oaklands',status:'active',bank_name:'Union Bank'};
+  if(!p)return;
+  const m=payMonth;const titles=[...new Set(payState.rates.map(r=>r.job_title))].sort();
+  const v=k=>esc(p[k]??'');
+  document.getElementById('payModalTtl').textContent=id?p.full_name:'Add person';
+  let h=`<div class="pay-note" style="margin-bottom:16px">${id?'These details come from HR. Correct them here until the HR platform is in place.':'Normally people arrive through HR\'s list. Add someone here only if they are missing from it.'}</div>
+    <div class="form-row"><div class="form-grp"><label class="form-lbl">Full name *</label><input class="form-input" id="pp-name" value="${v('full_name')}"></div>
+    <div class="form-grp"><label class="form-lbl">HR staff number</label><input class="form-input" id="pp-no" value="${v('staff_no')}"></div></div>
+    <div class="form-row"><div class="form-grp"><label class="form-lbl">Subsidiary *</label><select class="form-sel" id="pp-sub">${PAY_SUBS.map(s=>`<option value="${s.id}"${p.subsidiary===s.id?' selected':''}>${esc(s.name)}</option>`).join('')}</select></div>
+    <div class="form-grp"><label class="form-lbl">Unit (e.g. Hotel, Park, Arena)</label><input class="form-input" id="pp-unit" value="${v('unit')}"></div></div>
+    <div class="form-row"><div class="form-grp"><label class="form-lbl">Job title</label><input class="form-input" id="pp-title" list="pp-titles" value="${v('job_title')}"><datalist id="pp-titles">${titles.map(t=>`<option value="${esc(t)}">`).join('')}</datalist></div>
+    <div class="form-grp"><label class="form-lbl">Status</label><select class="form-sel" id="pp-status"><option value="active"${p.status!=='left'?' selected':''}>Working</option><option value="left"${p.status==='left'?' selected':''}>Left</option></select></div></div>
+    <div class="form-row"><div class="form-grp"><label class="form-lbl">Start date</label><input class="form-input" type="date" id="pp-start" value="${v('start_date')}"></div>
+    <div class="form-grp"><label class="form-lbl">Exit date</label><input class="form-input" type="date" id="pp-exit" value="${v('exit_date')}"></div></div>
+    <div class="form-row"><div class="form-grp"><label class="form-lbl">Bank</label><input class="form-input" id="pp-bank" value="${v('bank_name')}"></div>
+    <div class="form-grp"><label class="form-lbl">Account number</label><input class="form-input" id="pp-acct" inputmode="numeric" value="${v('account_no')}"></div></div>
+    <div class="form-grp"><label class="form-lbl">Account name (if not the staff member's own name)</label><input class="form-input" id="pp-acctname" value="${v('account_name')}"></div>`;
+  if(id){
+    const f=payFor(p,m);
+    h+=`<h3 style="font-family:var(--serif);font-size:24px;font-weight:500;margin:26px 0 4px">Pay in ${esc(payMonthLbl(m))}</h3>`;
+    if(f.source==='rate')h+=`<div class="pay-note" style="margin-bottom:12px">${nairaFull(f.total)} from the <b>${esc(f.rate.job_title)}</b> rate (${f.rate.subsidiary?esc(PAY_SUB[f.rate.subsidiary].name):'all subsidiaries'}). Add an amount below only if this person is paid differently.</div>`;
+    else if(f.source==='none')h+=`<div class="pay-warn">No rate for "${esc(p.job_title||'no job title')}" in ${esc(PAY_SUB[p.subsidiary].name)}. Add a rate on the Salary rates tab, or set this person's own amount below.</div>`;
+    else h+=`<div class="pay-note" style="margin-bottom:12px">This person is paid their own amount, not the rate for their job. Remove all lines to put them back on the rate.</div>
+      <div class="pay-lines">${f.lines.map(l=>`<div class="pay-line"><span class="grow">${esc(PAY_SUB[l.sub].name)} · ${l.kind==='allowance'?'allowance':'salary'}${l.note?` <span class="sub" style="color:var(--muted)">(${esc(l.note)})</span>`:''}</span><b>${nairaFull(l.amount)}</b><button class="btn-ghost" style="height:32px;padding:0 10px" onclick="payEndLine('${l.id}','${p.id}')">Remove</button></div>`).join('')}
+      <div class="pay-line"><span class="grow">Total</span><b>${nairaFull(f.total)}</b><span style="width:80px"></span></div></div>`;
+    h+=`<div class="pay-add" style="margin-top:12px"><select class="form-sel" id="pl-sub" style="max-width:160px">${PAY_SUBS.map(s=>`<option value="${s.id}"${s.id===p.subsidiary?' selected':''}>${esc(s.name)}</option>`).join('')}</select>
+      <select class="form-sel" id="pl-kind" style="max-width:130px"><option value="salary">Salary</option><option value="allowance">Allowance</option></select>
+      <input class="form-input" id="pl-amt" inputmode="numeric" placeholder="₦ a month" style="max-width:130px">
+      <input class="form-input" id="pl-note" placeholder="Note (optional)" style="max-width:180px">
+      <button class="btn-ghost" onclick="payAddLine('${p.id}')"><i class="ph-light ph-plus"></i> Add</button></div>
+      <div class="pay-note" style="margin-top:8px;font-size:12.5px">Applies from ${esc(payMonthLbl(m))} onwards. For group staff, add one line per subsidiary that pays them.</div>`;
+  }
+  document.getElementById('payModalBody').innerHTML=h;
+  document.getElementById('payModalFoot').innerHTML=`<button class="btn-ghost" onclick="closeModal('payModal')">Cancel</button><button class="btn-primary" onclick="paySavePerson(${id?`'${id}'`:'null'})">${id?'Save details':'Add person'}</button>`;
+  openModal('payModal');
+}
+async function paySavePerson(id){
+  const g=k=>document.getElementById(k).value.trim();
+  const row={full_name:g('pp-name').toUpperCase(),staff_no:g('pp-no')||null,subsidiary:g('pp-sub'),unit:g('pp-unit')||null,
+    job_title:payCanonTitle(g('pp-title'))||null,status:g('pp-status'),start_date:g('pp-start')||null,exit_date:g('pp-exit')||null,
+    bank_name:g('pp-bank')||null,account_no:g('pp-acct').replace(/\D/g,'')||null,account_name:g('pp-acctname')||null};
+  if(!row.full_name){showToast('Type the name.','warn');return;}
+  if(row.account_no&&row.account_no.length!==10&&!confirm(`The account number has ${row.account_no.length} digits; Nigerian account numbers have 10. Save anyway?`))return;
+  if(row.status==='left'&&!row.exit_date){showToast('Give the exit date for someone who has left.','warn');return;}
+  const res=id?await sb.from('payroll_staff').update(row).eq('id',id):await sb.from('payroll_staff').insert(row);
+  if(res.error){showToast('Error: '+res.error.message,'err');return;}
+  closeModal('payModal');showToast(id?'Saved.':row.full_name+' added.','ok');loadPayrollPage();
+}
+const payPrevMonthEnd=m=>{const d=new Date(m+'T12:00:00');d.setDate(0);return d.toISOString().slice(0,10);};
+// Own pay lines replace the rate. So when someone on the rate gets a line from ANOTHER
+// subsidiary (group staff), first write their home rate down as a line so they keep it.
+async function payKeepRateAsLine(p,newSub){
+  if(newSub===p.subsidiary)return;
+  const f=payFor(p,payMonth);if(f.source!=='rate')return;
+  const{error}=await sb.from('staff_pay_lines').insert({staff_id:p.id,subsidiary:p.subsidiary,kind:'salary',amount:f.total,effective_from:payMonth,note:'Rate for '+f.rate.job_title});
+  if(error)throw error;
+}
+async function payAddLine(staffId){
+  const amount=payNum(document.getElementById('pl-amt').value);
+  if(!amount){showToast('Type the monthly amount.','warn');return;}
+  const p=payState.staff.find(x=>x.id===staffId),sub=document.getElementById('pl-sub').value;
+  try{await payKeepRateAsLine(p,sub);}catch(e){showToast('Error: '+e.message,'err');return;}
+  const{error}=await sb.from('staff_pay_lines').insert({staff_id:staffId,subsidiary:sub,
+    kind:document.getElementById('pl-kind').value,amount,effective_from:payMonth,note:document.getElementById('pl-note').value.trim()||null});
+  if(error){showToast('Error: '+error.message,'err');return;}
+  await loadPayrollPage();payOpenPerson(staffId);
+}
+// Removing a line ends it before this month (earlier months keep it); a line that only started this month is deleted
+async function payEndLine(lineId,staffId){
+  const l=payState.lines.find(x=>x.id===lineId);if(!l)return;
+  if(!confirm(`Stop this line from ${payMonthLbl(payMonth)}? Earlier months keep it.`))return;
+  const res=l.effective_from>=payMonth?await sb.from('staff_pay_lines').delete().eq('id',lineId)
+    :await sb.from('staff_pay_lines').update({effective_to:payPrevMonthEnd(payMonth)}).eq('id',lineId);
+  if(res.error){showToast('Error: '+res.error.message,'err');return;}
+  await loadPayrollPage();payOpenPerson(staffId);
+}
+
+// ── HR staff list upload ──
+function payTemplate(){
+  const csv='Staff no,Full name,Job title,Unit,Start date,Exit date,Bank,Account number,Account name\n';
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='HR staff list template.csv';a.click();
+}
+function payLoadXLSX(){
+  if(window.XLSX)return Promise.resolve();
+  return new Promise((ok,bad)=>{const s=document.createElement('script');s.src='https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';s.onload=ok;s.onerror=()=>bad(new Error('Could not load the spreadsheet reader. Check the internet connection.'));document.head.appendChild(s);});
+}
+let payUp=null;
+function payOpenUpload(){
+  payUp=null;
+  document.getElementById('payModalTtl').textContent='Upload HR staff list';
+  document.getElementById('payModalBody').innerHTML=`
+    <div class="pay-note" style="margin-bottom:16px">Upload HR's list of current staff for one subsidiary (Excel or CSV). You'll see who is new, who changed and who is missing before anything is saved. <a href="#" onclick="payTemplate();return false">Download the template</a>.</div>
+    <div class="form-row"><div class="form-grp"><label class="form-lbl">Subsidiary</label><select class="form-sel" id="up-sub">${PAY_SUBS.map(s=>`<option value="${s.id}"${s.id===(paySubF!=='all'?paySubF:'oaklands')?' selected':''}>${esc(s.name)}</option>`).join('')}</select></div>
+    <div class="form-grp"><label class="form-lbl">Unit, if the file has no unit column</label><input class="form-input" id="up-unit" placeholder="e.g. Hotel, Arena"></div></div>
+    <div class="form-grp"><label class="form-lbl">File</label><input type="file" id="up-file" accept=".xlsx,.xls,.csv" onchange="payReadUpload()"></div>
+    <div id="up-out"></div>`;
+  document.getElementById('payModalFoot').innerHTML=`<button class="btn-ghost" onclick="closeModal('payModal')">Cancel</button><button class="btn-primary" id="up-go" onclick="payApplyUpload()" disabled>Save changes</button>`;
+  openModal('payModal');
+}
+// Find the header row and which column holds what
+function payMapCols(rows){
+  for(let i=0;i<Math.min(rows.length,25);i++){
+    const hdr=rows[i].map(c=>payKey(c));
+    if(!hdr.some(c=>/name/.test(c)&&!/account|bank/.test(c)))continue;
+    const find=re=>hdr.findIndex(c=>re.test(c));
+    const nameCol=hdr.findIndex(c=>/name/.test(c)&&!/account|bank/.test(c));
+    return{hdrRow:i,name:nameCol,title:find(/depart|post|job|title|position|designation/),unit:find(/^unit|section|outlet/),
+      acct:find(/account\s*(no|number|#)|acct\s*no|^account$/),acctName:find(/account name/),bank:find(/^bank( name)?$/),
+      staffNo:find(/staff\s*(no|id|number)|employee\s*(no|id)/),start:find(/start|resum|employ|joined/),exit:find(/exit|left|leav|resign/),
+      pay:find(/gross|monthly pay|^salary/)};
+  }
+  return null;
+}
+function payDate(v){
+  if(!v)return null;if(v instanceof Date)return v.toISOString().slice(0,10);
+  const s=String(v).trim();let m;
+  if((m=s.match(/^(\d{4})-(\d{2})-(\d{2})/)))return m[0];
+  if((m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/))){const y=m[3].length===2?'20'+m[3]:m[3];return `${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;}
+  return null;
+}
+async function payReadUpload(){
+  const out=document.getElementById('up-out');const file=document.getElementById('up-file').files[0];if(!file)return;
+  out.innerHTML='<p style="color:var(--muted);font-size:14px">Reading...</p>';
+  try{
+    await payLoadXLSX();
+    const wb=XLSX.read(await file.arrayBuffer(),{cellDates:true});
+    const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''});
+    const c=payMapCols(rows);
+    if(!c)throw new Error('Could not find a header row with a "Name" column.');
+    const sub=document.getElementById('up-sub').value,unitDef=document.getElementById('up-unit').value.trim()||null;
+    const cell=(r,i)=>i>=0?r[i]:'';
+    const people=[];
+    for(const r of rows.slice(c.hdrRow+1)){
+      const name=String(cell(r,c.name)||'').trim().replace(/\s+/g,' ');
+      if(!name||/^total/i.test(name))continue;
+      let acct=String(cell(r,c.acct)??'').replace(/\D/g,'');
+      if(acct&&acct.length===9)acct='0'+acct;       // Excel drops the leading zero
+      people.push({full_name:name.toUpperCase(),job_title:payCanonTitle(String(cell(r,c.title)||''))||null,
+        unit:String(cell(r,c.unit)||'').trim()||unitDef,account_no:acct||null,account_name:String(cell(r,c.acctName)||'').trim()||null,
+        bank_name:String(cell(r,c.bank)||'').trim()||null,staff_no:String(cell(r,c.staffNo)||'').trim()||null,
+        start_date:payDate(cell(r,c.start)),exit_date:payDate(cell(r,c.exit)),pay:c.pay>=0?payNum(cell(r,c.pay)):0});
+    }
+    if(!people.length)throw new Error('No staff found under the header row.');
+    payUp=payDiff(people,sub,c);
+    payRenderDiff();
+  }catch(e){out.innerHTML=`<div class="pay-warn">${esc(e.message||'Could not read the file')}</div>`;document.getElementById('up-go').disabled=true;}
+}
+function payDiff(people,sub,cols){
+  const existing=payState.staff.filter(p=>p.subsidiary===sub);
+  const byNo={},byName={};payState.staff.forEach(p=>{if(p.staff_no)byNo[p.staff_no]=p;byName[payNameKey(p.full_name)]=p;});
+  const seen=new Set(),add=[],change=[],same=[],pay=[],dupes=[],elsewhere=[];
+  const fields=[['job_title','Job title'],['unit','Unit'],['account_no','Account'],['account_name','Account name'],['bank_name','Bank'],['staff_no','Staff no'],['start_date','Start date'],['exit_date','Exit date']];
+  const fileNames=new Set();
+  for(const n of people){
+    const k=payNameKey(n.full_name);if(fileNames.has(k)){dupes.push(n.full_name);continue;}fileNames.add(k);
+    const ex=(n.staff_no&&byNo[n.staff_no])||byName[k];
+    if(ex&&ex.subsidiary!==sub){
+      // Group staff: already on the payroll under another subsidiary. Not added again;
+      // if the file has their pay, it becomes a line paid by this subsidiary.
+      elsewhere.push(ex);
+      if(cols.pay>=0&&n.pay){const cur=payLinesFor(ex.id,payMonth).filter(l=>l.subsidiary===sub).reduce((a,l)=>a+Number(l.amount),0);
+        if(n.pay!==cur)pay.push({n,ex,amount:n.pay,rate:null,keep:true,other:true});}
+      continue;
+    }
+    if(ex){
+      seen.add(ex.id);
+      const diffs=fields.filter(([f])=>n[f]!=null&&n[f]!==''&&String(n[f])!==String(ex[f]??'')).map(([f,l])=>({f,l,from:ex[f],to:n[f]}));
+      const back=ex.status==='left';
+      if(diffs.length||back)change.push({ex,n,diffs,back});else same.push(ex);
+    }else add.push(n);
+    // Pay in the file that differs from the rate (only when the file has a pay column)
+    if(cols.pay>=0&&n.pay){
+      const r=payRateFor(n.job_title,sub,payMonth);
+      const cur=ex?payFor(ex,payMonth):null;
+      const curAmt=cur&&cur.source!=='none'?cur.total:r?Number(r.amount):0;
+      if(n.pay!==curAmt)pay.push({n,ex,amount:n.pay,rate:r?Number(r.amount):null,keep:!r});
+    }
+  }
+  const missing=existing.filter(p=>p.status==='active'&&!seen.has(p.id));
+  return{sub,add,change,same,missing,pay,dupes,elsewhere};
+}
+function payRenderDiff(){
+  const u=payUp,out=document.getElementById('up-out');const m=payMonthLbl(payMonth);
+  const fmt=(f,v)=>f==='account_no'?(v?payMask(v):'none'):esc(v||'blank');
+  let h=`<div class="pay-diff">
+    <div class="pay-note" style="margin-top:6px"><b>${u.add.length}</b> new · <b>${u.change.length}</b> changed · <b>${u.same.length}</b> unchanged · <b>${u.missing.length}</b> missing from the list${u.elsewhere.length?` · <b>${u.elsewhere.length}</b> group staff already under another subsidiary`:''}</div>`;
+  if(u.dupes.length)h+=`<div class="pay-warn" style="margin-top:10px">The file lists these names twice; only the first is used: ${u.dupes.map(esc).join(', ')}</div>`;
+  if(u.add.length)h+=`<h4>New staff</h4>`+u.add.map((n,i)=>`<label><input type="checkbox" checked data-up="add" data-i="${i}"><span>${esc(n.full_name)} <span class="chg">· ${esc(n.job_title||'no job title')}${n.unit?' · '+esc(n.unit):''} · ${n.account_no?payMask(n.account_no):'<b>no account</b>'}</span></span></label>`).join('');
+  if(u.change.length)h+=`<h4>Changed</h4>`+u.change.map((c,i)=>`<label><input type="checkbox" checked data-up="change" data-i="${i}"><span>${esc(c.ex.full_name)}${c.back?' <span class="chg">· back from "left"</span>':''}<br><span class="chg">${c.diffs.map(d=>`${d.l}: ${fmt(d.f,d.from)} → ${fmt(d.f,d.to)}`).join(' · ')}</span></span></label>`).join('');
+  if(u.missing.length)h+=`<h4>On the payroll but not in this list</h4><div class="pay-note" style="margin-bottom:6px">Tick the people who have left. Their exit date is set to the end of the month before ${esc(m)}; change it on their page if needed.</div>`+u.missing.map((p,i)=>`<label><input type="checkbox" data-up="missing" data-i="${i}"><span>${esc(p.full_name)} <span class="chg">· ${esc(p.job_title||'')} · mark as left</span></span></label>`).join('');
+  if(u.elsewhere.length)h+=`<h4>Group staff</h4><div class="pay-note" style="margin-bottom:6px">Already on the payroll under another subsidiary, so they are not added again: ${u.elsewhere.map(p=>esc(p.full_name)+' ('+esc(PAY_SUB[p.subsidiary].name)+')').join(', ')}. Pay from ${esc(PAY_SUB[u.sub].name)} for them is listed below.</div>`;
+  if(u.pay.length)h+=`<h4>Pay in the file that differs from the rate</h4><div class="pay-note" style="margin-bottom:6px">Ticked people keep the amount in the file as their own amount from ${esc(m)}. Unticked people are paid the rate for their job. People whose job has no rate are ticked, or they would have no pay.</div>`+u.pay.map((x,i)=>`<label><input type="checkbox" ${x.keep?'checked':''} data-up="pay" data-i="${i}"><span>${esc(x.n.full_name)} <span class="chg">· ${esc(x.n.job_title||'no job title')} · file ${nairaFull(x.amount)} · ${x.other?'paid by '+esc(PAY_SUB[u.sub].name)+' (group staff)':x.rate!=null?'rate '+nairaFull(x.rate):'<b>no rate</b>'}</span></span></label>`).join('');
+  h+='</div>';
+  out.innerHTML=h;
+  document.getElementById('up-go').disabled=!(u.add.length||u.change.length||u.missing.length||u.pay.length);
+}
+async function payApplyUpload(){
+  const u=payUp;if(!u)return;
+  const ticked=kind=>[...document.querySelectorAll(`input[data-up="${kind}"]:checked`)].map(i=>Number(i.dataset.i));
+  const btn=document.getElementById('up-go');btn.disabled=true;btn.textContent='Saving...';
+  try{
+    const ids={};  // name key -> staff id, for pay lines
+    const adds=ticked('add').map(i=>{const{pay,...row}=u.add[i];return{...row,subsidiary:u.sub,status:row.exit_date?'left':'active'};});
+    if(adds.length){const{data,error}=await sb.from('payroll_staff').insert(adds).select('id,full_name');if(error)throw error;data.forEach(r=>ids[payNameKey(r.full_name)]=r.id);}
+    for(const i of ticked('change')){
+      const c=u.change[i];const upd={};c.diffs.forEach(d=>upd[d.f]=d.to);if(c.back&&!c.n.exit_date){upd.status='active';upd.exit_date=null;}
+      const{error}=await sb.from('payroll_staff').update(upd).eq('id',c.ex.id);if(error)throw error;
+    }
+    const end=payPrevMonthEnd(payMonth);
+    for(const i of ticked('missing')){const{error}=await sb.from('payroll_staff').update({status:'left',exit_date:end}).eq('id',u.missing[i].id);if(error)throw error;}
+    for(const i of ticked('pay')){
+      const x=u.pay[i];const sid=x.ex?.id||ids[payNameKey(x.n.full_name)];if(!sid)continue;
+      if(x.ex)await payKeepRateAsLine(x.ex,u.sub);
+      // End any open lines from this subsidiary, then this amount is their pay from it from this month
+      for(const l of payLinesFor(sid,payMonth).filter(l=>l.subsidiary===u.sub)){
+        const r=l.effective_from>=payMonth?await sb.from('staff_pay_lines').delete().eq('id',l.id):await sb.from('staff_pay_lines').update({effective_to:end}).eq('id',l.id);
+        if(r.error)throw r.error;
+      }
+      const{error}=await sb.from('staff_pay_lines').insert({staff_id:sid,subsidiary:u.sub,kind:'salary',amount:x.amount,effective_from:payMonth,note:'From uploaded list'});
+      if(error)throw error;
+    }
+    closeModal('payModal');showToast('Staff list saved.','ok');paySubF=u.sub;loadPayrollPage();
+  }catch(e){showToast('Error: '+(e.message||e),'err');btn.disabled=false;btn.textContent='Save changes';loadPayrollPage();}
+}
+
+// ── PAYROLL phase 2: the monthly run, adjustments, loans ─────────────────
+// Needs migration_payroll_2.sql. Amounts are whole naira; day rates use calendar days.
+const PAY_ADJ={
+  arrears:{l:'Arrears',add:true,days:'prev',hint:'Late start last month: salary ÷ days in last month × days worked'},
+  cover:{l:'Cover allowance',add:true,days:'this',hint:'Days covered for others: salary ÷ days in month × days'},
+  hazard:{l:'Hazard allowance',add:true},
+  other_add:{l:'Other addition',add:true},
+  shortage:{l:'Sales shortage',add:false},
+  surcharge:{l:'Late & surcharge',add:false,hint:'Give the approval reference'},
+  loan:{l:'Loan / salary advance',add:false},
+  unworked:{l:'Unworked days',add:false,days:'this',hint:'Days not worked: salary ÷ days in month × days'},
+  wedding:{l:'Wedding contribution',add:false},
+  other_ded:{l:'Other deduction',add:false},
+};
+// Columns as on the admin's payroll sheet
+const PAY_COLS=[
+  {k:'allow',l:'Allowance / arrears',types:['arrears','cover','other_add'],add:true},
+  {k:'hazard',l:'Hazard',types:['hazard'],add:true,optional:true},
+  {k:'shortage',l:'Sales shortage',types:['shortage']},
+  {k:'surcharge',l:'Late & surcharges',types:['surcharge']},
+  {k:'loan',l:'Loans & advance',types:['loan']},
+  {k:'unworked',l:'Unworked days',types:['unworked']},
+  {k:'wedding',l:'Wedding',types:['wedding']},
+  {k:'other',l:'Other deduction',types:['other_ded'],optional:true},
+];
+let payRunSub='oaklands',payRun=null;   // payRun: {run, lines, adjs, prevLines}
+const payDaysIn=m=>new Date(+m.slice(0,4),+m.slice(5,7),0).getDate();
+const payMonthEnd=m=>m.slice(0,8)+String(payDaysIn(m)).padStart(2,'0');
+const payPrevMonth=m=>{const d=new Date(m+'T12:00:00');d.setDate(1);d.setMonth(d.getMonth()-1);return d.toISOString().slice(0,8)+'01';};
+const payDayAmt=(amount,m,days)=>Math.round(Number(amount)/payDaysIn(m)*Number(days));
+const payDMY=d=>new Date(d+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+const payDayDiff=(a,b)=>Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/864e5);
+
+async function payLoadExtras(){
+  // Runs, loans and every loan instalment taken so far (small tables)
+  const [runs,loans,ladj,wed,letter]=await Promise.all([
+    sb.from('payroll_runs').select('*').order('month',{ascending:false}),
+    sb.from('staff_loans').select('*').order('created_at'),
+    sb.from('payroll_adjustments').select('id,run_id,loan_id,amount').eq('type','loan'),
+    sb.from('app_settings').select('value').eq('key','payroll_wedding_amount').maybeSingle(),
+    sb.from('app_settings').select('value').eq('key','payroll_letter').maybeSingle(),
+  ]);
+  const err=runs.error||loans.error||ladj.error;
+  if(err){payState.p2missing=/payroll_runs|staff_loans|payroll_adjustments|does not exist|schema cache/i.test(err.message||'');if(!payState.p2missing)throw err;return;}
+  payState.p2missing=false;
+  payState.runs=runs.data;payState.loans=loans.data;payState.loanAdj=ladj.data;
+  payState.wedding=Number(wed.data?.value??1000);
+  payState.letter=letter.data?.value||null;
+}
+async function payLoadRun(){
+  // payRun is only replaced once the new data is in, so a click during a reload still works
+  const run=(payState.runs||[]).find(r=>r.subsidiary===payRunSub&&r.month===payMonth);
+  const prev=(payState.runs||[]).find(r=>r.subsidiary===payRunSub&&r.month===payPrevMonth(payMonth));
+  if(!run&&!prev){payRun=null;return;}
+  const [ln,ad,pl]=await Promise.all([
+    run?sb.from('payroll_lines').select('*').eq('run_id',run.id).order('full_name'):{data:[]},
+    run?sb.from('payroll_adjustments').select('*').eq('run_id',run.id).order('created_at'):{data:[]},
+    prev?sb.from('payroll_lines').select('staff_id,full_name').eq('run_id',prev.id):{data:[]},
+  ]);
+  const err=ln.error||ad.error||pl.error;if(err)throw err;
+  payRun={run:run||null,lines:ln.data||[],adjs:ad.data||[],prevLines:pl.data||[],prevRun:prev||null};
+}
+
+// Who belongs on a subsidiary's payroll for a month, and what it pays them
+function payEligible(sub,m){
+  const end=payMonthEnd(m),include=[],starters=[];
+  for(const p of payState.staff){
+    if(!payActiveIn(p,m))continue;
+    if(p.start_date&&p.start_date>end)continue;
+    const f=payFor(p,m);const lines=f.lines.filter(l=>l.sub===sub);
+    if(!lines.length)continue;
+    // A mid-month starter isn't paid in the month they start; next month they get arrears
+    if(p.start_date&&p.start_date>m){starters.push(p);continue;}
+    const gross=lines.reduce((a,l)=>a+l.amount,0);
+    const note=f.source==='rate'?'Rate: '+f.rate.job_title:lines.map(l=>(l.kind==='allowance'?'Allowance':'Own amount')+(l.note?' ('+l.note+')':'')).join(', ');
+    include.push({p,gross,note});
+  }
+  return{include,starters};
+}
+function payLoanPaid(loanId,exceptRun){
+  return (payState.loanAdj||[]).filter(a=>a.loan_id===loanId&&a.run_id!==exceptRun).reduce((s,a)=>s+Number(a.amount),0);
+}
+// Adjustments the app suggests for one person: arrears, unworked days, loan instalments
+function payAutoAdjs(p,gross,sub,m,runId){
+  const out=[];const prev=payPrevMonth(m),prevEnd=payMonthEnd(prev),end=payMonthEnd(m);
+  if(p.start_date&&p.start_date>prev&&p.start_date<=prevEnd){
+    const days=payDayDiff(p.start_date,prevEnd)+1;
+    const prevGross=payFor(p,prev).lines.filter(l=>l.sub===sub).reduce((a,l)=>a+l.amount,0)||gross;
+    out.push({type:'arrears',days,amount:payDayAmt(prevGross,prev,days),note:`Started ${payDMY(p.start_date)}: ${days} day${days===1?'':'s'} of ${payMonthLbl(prev)}`});
+  }
+  if(p.exit_date&&p.exit_date>=m&&p.exit_date<end){
+    const days=payDayDiff(p.exit_date,end);
+    out.push({type:'unworked',days,amount:payDayAmt(gross,m,days),note:`Left ${payDMY(p.exit_date)}: ${days} day${days===1?'':'s'} not worked`});
+  }
+  for(const L of (payState.loans||[]).filter(l=>l.staff_id===p.id&&l.subsidiary===sub&&l.status==='active'&&l.start_month<=m)){
+    const left=Number(L.principal)-payLoanPaid(L.id,runId);
+    if(left<=0)continue;
+    out.push({type:'loan',loan_id:L.id,amount:Math.min(Number(L.instalment),left),note:`${L.kind==='advance'?'Salary advance':'Loan'} of ${nairaFull(L.principal)}: ${nairaFull(Math.max(0,left-Number(L.instalment)))} left after this`});
+  }
+  return out.map(a=>({...a,auto:true}));
+}
+const paySnap=(p,gross,note)=>({staff_id:p.id,full_name:p.full_name,job_title:p.job_title,unit:p.unit,bank_name:p.bank_name,account_no:p.account_no,account_name:p.account_name,gross,pay_note:note});
+
+async function payStartRun(){
+  const sub=payRunSub,m=payMonth;
+  const el=payEligible(sub,m);
+  if(!el.include.length){showToast('Nobody is on the staff list for this subsidiary and month.','warn');return;}
+  if(!confirm(`Start the ${PAY_SUB[sub].name} payroll for ${payMonthLbl(m)} with ${el.include.length} people?`))return;
+  try{
+    const r=await sb.from('payroll_runs').insert({subsidiary:sub,month:m}).select('*');if(r.error)throw r.error;
+    const run=r.data[0];
+    await payAddPeople(run,el.include);
+    showToast('Payroll started. Add this month\'s adjustments.','ok');
+  }catch(e){showToast('Error: '+e.message,'err');}
+  await loadPayrollPage();
+}
+async function payAddPeople(run,people){
+  if(!people.length)return;
+  const ins=await sb.from('payroll_lines').insert(people.map(x=>({run_id:run.id,...paySnap(x.p,x.gross,x.note)}))).select('id,staff_id');
+  if(ins.error)throw ins.error;
+  const byStaff=Object.fromEntries(ins.data.map(l=>[l.staff_id,l.id]));
+  const adjs=people.flatMap(x=>payAutoAdjs(x.p,x.gross,run.subsidiary,run.month,run.id).map(a=>({run_id:run.id,line_id:byStaff[x.p.id],...a})));
+  if(adjs.length){const a=await sb.from('payroll_adjustments').insert(adjs);if(a.error)throw a.error;}
+}
+// Bring a draft up to date with the staff list: add new people, refresh names, bank details
+// and pay, and add loan instalments for loans added since. Adjustments already entered stay.
+async function payResyncRun(){
+  const run=payRun?.run;if(!run||run.status!=='draft')return;
+  try{
+    const el=payEligible(run.subsidiary,run.month);
+    const have=new Set(payRun.lines.map(l=>l.staff_id));
+    await payAddPeople(run,el.include.filter(x=>!have.has(x.p.id)));
+    let changed=0;
+    for(const x of el.include.filter(x=>have.has(x.p.id))){
+      const line=payRun.lines.find(l=>l.staff_id===x.p.id);const snap=paySnap(x.p,x.gross,x.note);delete snap.staff_id;
+      if(Object.keys(snap).some(k=>String(snap[k]??'')!==String(line[k]??'')&&!(k==='gross'&&Number(line.gross)===Number(snap.gross)))){
+        const u=await sb.from('payroll_lines').update(snap).eq('id',line.id);if(u.error)throw u.error;changed++;
+      }
+      const missingLoans=payAutoAdjs(x.p,x.gross,run.subsidiary,run.month,run.id).filter(a=>a.type==='loan'&&!payRun.adjs.some(b=>b.loan_id===a.loan_id));
+      if(missingLoans.length){const a=await sb.from('payroll_adjustments').insert(missingLoans.map(a=>({run_id:run.id,line_id:line.id,...a})));if(a.error)throw a.error;}
+    }
+    const added=el.include.filter(x=>!have.has(x.p.id)).length;
+    showToast(`Updated: ${added} added, ${changed} refreshed.`,'ok');
+  }catch(e){showToast('Error: '+e.message,'err');}
+  await loadPayrollPage();
+}
+async function payDeleteRun(){
+  const run=payRun?.run;if(!run)return;
+  if(!confirm(`Delete the draft ${PAY_SUB[run.subsidiary].name} payroll for ${payMonthLbl(run.month)} and every adjustment on it? You can start it again afterwards.`))return;
+  const{error}=await sb.from('payroll_runs').delete().eq('id',run.id);
+  if(error){showToast('Error: '+error.message,'err');return;}
+  showToast('Draft deleted.','ok');loadPayrollPage();
+}
+async function payRemoveLine(lineId){
+  const l=payRun.lines.find(x=>x.id===lineId);if(!l)return;
+  if(!confirm(`Take ${l.full_name} off this month's payroll?`))return;
+  const{error}=await sb.from('payroll_lines').delete().eq('id',lineId);
+  if(error){showToast('Error: '+error.message,'err');return;}
+  closeModal('payModal');loadPayrollPage();
+}
+
+// Totals for one line, by sheet column
+function payLineCalc(line){
+  const adjs=payRun.adjs.filter(a=>a.line_id===line.id);
+  const col={};PAY_COLS.forEach(c=>col[c.k]=adjs.filter(a=>c.types.includes(a.type)).reduce((s,a)=>s+Number(a.amount),0));
+  const add=adjs.filter(a=>PAY_ADJ[a.type].add).reduce((s,a)=>s+Number(a.amount),0);
+  const ded=adjs.filter(a=>!PAY_ADJ[a.type].add).reduce((s,a)=>s+Number(a.amount),0);
+  const gross=Number(line.gross);
+  return{col,add,ded,gross,net:gross+add-ded,adjs};
+}
+function payRunChecks(){
+  const {lines,prevLines,prevRun,run}=payRun;const out=[];
+  const calc=Object.fromEntries(lines.map(l=>[l.id,payLineCalc(l)]));
+  const nm=ls=>ls.slice(0,8).map(l=>esc(l.full_name)).join(', ')+(ls.length>8?` and ${ls.length-8} more`:'');
+  const noAcct=lines.filter(l=>!l.account_no);
+  if(noAcct.length)out.push({lvl:'warn',t:`No bank account (${noAcct.length})`,d:`${nm(noAcct)}. They are left off the bank schedule and the debit letter, so they must be paid some other way.`});
+  const other=lines.filter(l=>l.account_no&&l.account_name&&payNameKey(l.account_name)!==payNameKey(l.full_name));
+  if(other.length)out.push({lvl:'warn',t:`Paid into an account in another name (${other.length})`,d:other.map(l=>`${esc(l.full_name)} → ${esc(l.account_name)}`).join('; ')+'. Check this is intended.'});
+  const acc={};lines.filter(l=>l.account_no).forEach(l=>(acc[l.account_no]=acc[l.account_no]||[]).push(l));
+  const dup=Object.values(acc).filter(v=>v.length>1);
+  if(dup.length)out.push({lvl:'bad',t:'Same account number for different people',d:dup.map(v=>nm(v)).join('; ')});
+  const zero=lines.filter(l=>!Number(l.gross));
+  if(zero.length)out.push({lvl:'bad',t:`No pay (${zero.length})`,d:`${nm(zero)}. Set a rate for their job or their own amount, then "Update from staff list".`});
+  const neg=lines.filter(l=>calc[l.id].net<0);
+  if(neg.length)out.push({lvl:'bad',t:'Net pay below zero',d:nm(neg)+'. Deductions are more than their pay.'});
+  const big=lines.filter(l=>Number(l.gross)&&calc[l.id].add>Number(l.gross)*0.5);
+  if(big.length)out.push({lvl:'warn',t:'Additions over half of gross',d:nm(big)+'. Check the allowances and arrears.'});
+  if(prevRun){
+    const now=new Set(lines.map(l=>l.staff_id));
+    const gone=prevLines.filter(l=>!now.has(l.staff_id)).filter(l=>{const p=payState.staff.find(s=>s.id===l.staff_id);return !p||!p.exit_date;});
+    if(gone.length)out.push({lvl:'warn',t:`Paid last month but not on this one (${gone.length})`,d:`${nm(gone)}. If they have left, give their exit date on their page; otherwise use "Update from staff list".`});
+  }
+  if(run.status==='draft'){
+    const el=payEligible(run.subsidiary,run.month);const have=new Set(lines.map(l=>l.staff_id));
+    const miss=el.include.filter(x=>!have.has(x.p.id)).map(x=>x.p);
+    if(miss.length)out.push({lvl:'warn',t:`On the staff list but not on this payroll (${miss.length})`,d:`${nm(miss)}. Use "Update from staff list" to add them.`});
+    if(el.starters.length)out.push({lvl:'info',t:`Started during ${payMonthLbl(run.month)} (${el.starters.length})`,d:`${nm(el.starters)}. Not paid this month; next month's payroll adds their arrears automatically.`});
+  }
+  return out;
+}
+
+function payRunView(){
+  if(payState.p2missing)return `<div class="empty-req"><i class="ph-light ph-money"></i><div class="t">Monthly payroll is not set up yet</div><p>Run <b>migration_payroll_2.sql</b> once in the Supabase SQL Editor, then reload this page.</p></div>`;
+  const chip=(k,l)=>`<button class="btn-ghost${payRunSub===k?' on':''}" onclick="payRunSub='${k}';loadPayrollPage()">${l}</button>`;
+  let h=payMonthSummary()+`<div class="pay-bar" style="margin-top:0"><div class="pay-chips">${PAY_SUBS.map(s=>chip(s.id,s.name)).join('')}</div><span class="grow"></span><button class="btn-ghost" onclick="payOpenLetterSettings()"><i class="ph-light ph-gear"></i> Bank letter settings</button></div>`;
+  const run=payRun?.run;
+  if(!run){
+    const el=payEligible(payRunSub,payMonth);const tot=el.include.reduce((a,x)=>a+x.gross,0);
+    const prev=(payState.runs||[]).find(r=>r.subsidiary===payRunSub&&r.month<payMonth);
+    h+=`<div class="empty-req" style="max-width:560px"><i class="ph-light ph-calendar-plus"></i><div class="t">No ${esc(PAY_SUB[payRunSub].name)} payroll for ${esc(payMonthLbl(payMonth))} yet</div>
+      <p>${el.include.length?`${el.include.length} people are on the staff list, with a gross pay of ${nairaFull(tot)}. Starting the payroll copies them in and adds arrears, unworked days and loan instalments where they apply.`:'Nobody on the staff list is paid by this subsidiary this month. Upload HR\'s list on the Staff and pay tab first.'}</p>
+      ${el.starters.length?`<p>${el.starters.length} started during the month and will be paid with arrears next month.</p>`:''}
+      ${prev?'':`<p style="font-size:13px">This is the first payroll for ${esc(PAY_SUB[payRunSub].name)} in the app.</p>`}
+      ${el.include.length?`<button class="btn-primary" style="margin-top:14px" onclick="payStartRun()"><i class="ph-light ph-play"></i> Start payroll</button>`:''}</div>`;
+    return h;
+  }
+  const {lines}=payRun;const draft=run.status==='draft';
+  const calcs=lines.map(l=>({l,c:payLineCalc(l)}));
+  const T={gross:0,add:0,ded:0,net:0,bank:0,outside:0};calcs.forEach(({l,c})=>{T.gross+=c.gross;T.add+=c.add;T.ded+=c.ded;T.net+=c.net;if(c.net>0){if(l.account_no)T.bank+=c.net;else T.outside+=c.net;}});
+  const colTot={};PAY_COLS.forEach(c=>colTot[c.k]=calcs.reduce((s,x)=>s+x.c.col[c.k],0));
+  const cols=PAY_COLS.filter(c=>!c.optional||colTot[c.k]);
+  const stLbl={draft:'Draft',submitted:'Waiting for MD approval',approved:'Approved',paid:'Paid'};
+  h+=payStatusBar()+`
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-lbl">Staff</div><div class="stat-val">${lines.length}</div><div class="stat-sub">Gross ${nairaFull(T.gross)}</div></div>
+      <div class="stat-card"><div class="stat-lbl">Additions</div><div class="stat-val">${fmtMoney(T.add)}</div><div class="stat-sub">${nairaFull(T.add)}</div></div>
+      <div class="stat-card"><div class="stat-lbl">Deductions</div><div class="stat-val">${fmtMoney(T.ded)}</div><div class="stat-sub">${nairaFull(T.ded)}</div></div>
+      <div class="stat-card"><div class="stat-lbl">Net pay</div><div class="stat-val">${fmtMoney(T.net)}</div><div class="stat-sub">${nairaFull(T.bank)} to the bank${T.outside?` · ${nairaFull(T.outside)} paid outside`:''}</div></div>
+    </div>`;
+  const checks=payRunChecks();
+  if(checks.length)h+=`<div class="dev-sec"><h3>Checks</h3><div class="dev-sub">${draft?'Things to look at before this payroll goes for approval':'What was flagged on this payroll'}</div>
+    <div class="pay-checks">${checks.map(c=>`<div class="pay-check ${c.lvl}"><b>${c.t}</b><div>${c.d}</div></div>`).join('')}</div></div>`;
+  h+=`<div class="pay-bar"><input class="form-input" placeholder="Search name or job" value="${esc(payQ)}" oninput="payQ=this.value;payRedrawRun()" style="max-width:300px"></div>
+    <div class="pay-scroll" id="payRunTbl">${payRunTable(calcs,cols,colTot,T)}</div>`;
+  return h;
+}
+function payRedrawRun(){
+  const calcs=payRun.lines.map(l=>({l,c:payLineCalc(l)}));
+  const colTot={};PAY_COLS.forEach(c=>colTot[c.k]=calcs.reduce((s,x)=>s+x.c.col[c.k],0));
+  const T={gross:0,add:0,ded:0,net:0};calcs.forEach(({c})=>{T.gross+=c.gross;T.add+=c.add;T.ded+=c.ded;T.net+=c.net;});
+  document.getElementById('payRunTbl').innerHTML=payRunTable(calcs,PAY_COLS.filter(c=>!c.optional||colTot[c.k]),colTot,T);
+}
+function payRunTable(calcs,cols,colTot,T){
+  const q=payQ.trim().toLowerCase();
+  const rows=q?calcs.filter(({l})=>(l.full_name+' '+(l.job_title||'')).toLowerCase().includes(q)):calcs;
+  const n=v=>v?nairaFull(v):'<span style="color:var(--line-2)">–</span>';
+  return `<table class="park-tbl pay-tbl pay-run"><tr><th>#</th><th>Name</th><th class="n">Gross</th>${cols.map(c=>`<th class="n">${c.l}</th>`).join('')}<th class="n">Total deduction</th><th class="n">Net pay</th></tr>
+  ${rows.map(({l,c},i)=>`<tr class="click${c.net<0?' neg':''}" onclick="payOpenLine('${l.id}')"><td class="sub">${calcs.indexOf(calcs.find(x=>x.l===l))+1}</td>
+    <td><div>${esc(l.full_name)}</div><div class="sub">${esc(l.job_title||'')}${l.unit?' · '+esc(l.unit):''}${l.account_no?'':' · <span style="color:var(--warn)">no account</span>'}</div></td>
+    <td class="n">${n(c.gross)}</td>${cols.map(k=>`<td class="n">${n(c.col[k.k])}</td>`).join('')}<td class="n">${n(c.ded)}</td><td class="n"><b>${nairaFull(c.net)}</b></td></tr>`).join('')}
+  <tr class="tot"><td></td><td>Total</td><td class="n">${nairaFull(T.gross)}</td>${cols.map(k=>`<td class="n">${nairaFull(colTot[k.k])}</td>`).join('')}<td class="n">${nairaFull(T.ded)}</td><td class="n">${nairaFull(T.net)}</td></tr></table>`;
+}
+
+// ── One person on the run: their adjustments ──
+function payOpenLine(lineId){
+  const l=payRun.lines.find(x=>x.id===lineId);if(!l)return;
+  const c=payLineCalc(l),draft=payRun.run.status==='draft',m=payRun.run.month;
+  document.getElementById('payModalTtl').textContent=l.full_name;
+  let h=`<div class="pay-note" style="margin-bottom:14px">${esc(l.job_title||'No job title')}${l.unit?' · '+esc(l.unit):''} · ${l.account_no?esc(l.bank_name||'')+' '+esc(payMask(l.account_no)):'no bank account'}${l.account_name?' (account name: '+esc(l.account_name)+')':''}</div>
+    <div class="pay-lines">
+      <div class="pay-line"><span class="grow">Gross pay <span class="sub" style="color:var(--muted)">(${esc(l.pay_note||'')})</span></span><b>${nairaFull(c.gross)}</b><span style="width:76px"></span></div>
+      ${c.adjs.map(a=>{const t=PAY_ADJ[a.type];return `<div class="pay-line"><span class="grow">${t.l}${a.days?` · ${a.days} day${a.days==1?'':'s'}`:''}${a.auto?' <span class="pay-tag">suggested</span>':''}${a.reference?` · ref ${esc(a.reference)}`:''}${a.note?`<div class="sub" style="color:var(--muted)">${esc(a.note)}</div>`:''}</span>
+        <b style="color:${t.add?'var(--ok)':'var(--ink)'}">${t.add?'+':'−'}${nairaFull(a.amount)}</b>${draft?`<button class="btn-ghost" style="height:32px;padding:0 10px" onclick="payDelAdj('${a.id}','${l.id}')">Remove</button>`:'<span style="width:76px"></span>'}</div>`;}).join('')}
+      <div class="pay-line"><span class="grow"><b>Net pay</b></span><b>${nairaFull(c.net)}</b><span style="width:76px"></span></div>
+    </div>`;
+  if(draft){
+    h+=`<h4 style="font-size:15px;font-weight:500;margin:22px 0 10px">Add an adjustment</h4>
+    <div class="form-row"><div class="form-grp"><label class="form-lbl">Type</label><select class="form-sel" id="aj-type" onchange="payAdjForm('${l.id}')">${Object.entries(PAY_ADJ).filter(([k])=>k!=='loan').map(([k,t])=>`<option value="${k}">${t.add?'+ ':'− '}${t.l}</option>`).join('')}</select></div>
+    <div class="form-grp" id="aj-days-g"><label class="form-lbl" id="aj-days-l">Days</label><input class="form-input" id="aj-days" inputmode="decimal" oninput="payAdjCalc('${l.id}')"></div></div>
+    <div class="form-row"><div class="form-grp"><label class="form-lbl">Amount (₦)</label><input class="form-input" id="aj-amt" inputmode="numeric"></div>
+    <div class="form-grp"><label class="form-lbl">Reference (e.g. approval no.)</label><input class="form-input" id="aj-ref"></div></div>
+    <div class="form-grp"><label class="form-lbl">Note</label><input class="form-input" id="aj-note" placeholder="e.g. covered night duty while on leave"></div>
+    <div class="pay-note" id="aj-hint" style="font-size:12.5px;margin-top:-8px"></div>
+    <div class="pay-note" style="font-size:12.5px;margin-top:10px">Loans and salary advances are set up on the Loans tab; each month's instalment is added automatically.</div>`;
+  }
+  document.getElementById('payModalBody').innerHTML=h;
+  document.getElementById('payModalFoot').innerHTML=draft?`<button class="btn-ghost" style="margin-right:auto" onclick="payRemoveLine('${l.id}')">Take off this payroll</button><button class="btn-ghost" onclick="closeModal('payModal')">Close</button><button class="btn-primary" onclick="paySaveAdj('${l.id}')">Add</button>`:`<button class="btn-ghost" onclick="closeModal('payModal')">Close</button>`;
+  openModal('payModal');
+  if(draft)payAdjForm(l.id);
+}
+function payAdjForm(lineId){
+  const t=PAY_ADJ[document.getElementById('aj-type').value];
+  document.getElementById('aj-days-g').style.visibility=t.days?'visible':'hidden';
+  const m=payRun.run.month,dm=t.days==='prev'?payPrevMonth(m):m;
+  document.getElementById('aj-days-l').textContent=t.days?`Days (${payMonthLbl(dm)} has ${payDaysIn(dm)})`:'Days';
+  document.getElementById('aj-hint').textContent=t.hint||'';
+  document.getElementById('aj-days').value='';document.getElementById('aj-amt').value='';
+}
+function payAdjCalc(lineId){
+  const t=PAY_ADJ[document.getElementById('aj-type').value];if(!t.days)return;
+  const l=payRun.lines.find(x=>x.id===lineId);const days=Number(document.getElementById('aj-days').value);
+  const m=payRun.run.month,dm=t.days==='prev'?payPrevMonth(m):m;
+  document.getElementById('aj-amt').value=days>0?payDayAmt(l.gross,dm,days):'';
+}
+async function paySaveAdj(lineId){
+  const type=document.getElementById('aj-type').value,t=PAY_ADJ[type];
+  const amount=payNum(document.getElementById('aj-amt').value);
+  const days=t.days?Number(document.getElementById('aj-days').value)||null:null;
+  if(!amount){showToast('Type the amount'+(t.days?', or the number of days':'')+'.','warn');return;}
+  const{error}=await sb.from('payroll_adjustments').insert({run_id:payRun.run.id,line_id:lineId,type,amount,days,
+    reference:document.getElementById('aj-ref').value.trim()||null,note:document.getElementById('aj-note').value.trim()||null});
+  if(error){showToast('Error: '+error.message,'err');return;}
+  await loadPayrollPage();payOpenLine(lineId);
+}
+async function payDelAdj(adjId,lineId){
+  const{error}=await sb.from('payroll_adjustments').delete().eq('id',adjId);
+  if(error){showToast('Error: '+error.message,'err');return;}
+  await loadPayrollPage();payOpenLine(lineId);
+}
+
+// ── Wedding contribution: one deduction for everyone on the run ──
+function payOpenWedding(){
+  document.getElementById('payModalTtl').textContent='Wedding contribution';
+  document.getElementById('payModalBody').innerHTML=`<div class="pay-note" style="margin-bottom:16px">Deducts the contribution from everyone on this payroll (${payRun.lines.length} people). Remove it for anyone who shouldn't pay by clicking their name afterwards.</div>
+    <div class="form-row"><div class="form-grp"><label class="form-lbl">Whose wedding *</label><input class="form-input" id="wd-who" placeholder="Staff member's name"></div>
+    <div class="form-grp"><label class="form-lbl">Amount per person (₦)</label><input class="form-input" id="wd-amt" inputmode="numeric" value="${payState.wedding}"></div></div>
+    <label style="font-size:14px;display:flex;gap:8px;align-items:center"><input type="checkbox" id="wd-std"> Make this the standard amount from now on</label>`;
+  document.getElementById('payModalFoot').innerHTML=`<button class="btn-ghost" onclick="closeModal('payModal')">Cancel</button><button class="btn-primary" onclick="payApplyWedding()">Deduct from everyone</button>`;
+  openModal('payModal');
+}
+async function payApplyWedding(){
+  const who=document.getElementById('wd-who').value.trim(),amount=payNum(document.getElementById('wd-amt').value);
+  if(!who||!amount){showToast('Type whose wedding it is and the amount.','warn');return;}
+  const note='Wedding: '+who;
+  if(payRun.adjs.some(a=>a.type==='wedding'&&a.note===note)&&!confirm(`A contribution for ${who}'s wedding is already on this payroll. Add another?`))return;
+  try{
+    if(document.getElementById('wd-std').checked&&amount!==payState.wedding){const r=await sb.rpc('payroll_set_wedding_amount',{p_amount:amount});if(r.error)throw r.error;}
+    const{error}=await sb.from('payroll_adjustments').insert(payRun.lines.map(l=>({run_id:payRun.run.id,line_id:l.id,type:'wedding',amount,note})));
+    if(error)throw error;
+    closeModal('payModal');showToast(`${nairaFull(amount)} deducted from ${payRun.lines.length} people.`,'ok');
+  }catch(e){showToast('Error: '+e.message,'err');}
+  loadPayrollPage();
+}
+
+// ── Loans and salary advances ──
+function payLoansView(){
+  if(payState.p2missing)return `<div class="empty-req"><i class="ph-light ph-money"></i><div class="t">Loans are not set up yet</div><p>Run <b>migration_payroll_2.sql</b> once in the Supabase SQL Editor, then reload this page.</p></div>`;
+  const loans=payState.loans||[];
+  let h=`<div class="pay-note" style="margin-bottom:14px">Each month's payroll takes the next instalment automatically until the loan is paid off. Instalments count as paid once they are on a payroll.</div>
+    <div class="pay-bar" style="margin-top:0"><span class="grow"></span><button class="btn-primary" onclick="payOpenLoan()"><i class="ph-light ph-plus"></i> Add loan or advance</button></div>`;
+  if(!loans.length)return h+'<div class="dev-empty">No loans or salary advances yet.</div>';
+  const who=id=>payState.staff.find(p=>p.id===id)?.full_name||'Unknown';
+  h+=`<table class="park-tbl pay-tbl"><tr><th>Name</th><th>Type</th><th class="n">Amount</th><th class="n">A month</th><th class="n">Paid back</th><th class="n">Left</th><th>From</th><th></th></tr>
+  ${[...loans].reverse().map(L=>{const paid=payLoanPaid(L.id,null),left=Math.max(0,Number(L.principal)-paid);const done=left<=0;
+    return `<tr class="${L.status==='cancelled'||done?'park-off':''}"><td>${esc(who(L.staff_id))}<div class="sub">${esc(PAY_SUB[L.subsidiary].name)}${L.note?' · '+esc(L.note):''}</div></td>
+      <td>${L.kind==='advance'?'Salary advance':'Loan'}</td><td class="n">${nairaFull(L.principal)}</td><td class="n">${nairaFull(L.instalment)}</td>
+      <td class="n">${nairaFull(paid)}</td><td class="n">${L.status==='cancelled'?'Cancelled':done?'Paid off':nairaFull(left)}</td><td>${esc(payMonthLbl(L.start_month))}</td>
+      <td>${L.status==='active'&&!done?`<button class="btn-ghost" style="height:32px;padding:0 10px" onclick="payCancelLoan('${L.id}')">Stop</button>`:''}</td></tr>`;}).join('')}</table>`;
+  return h;
+}
+function payOpenLoan(){
+  const people=payState.staff.filter(p=>payActiveIn(p,payMonth)).sort((a,b)=>a.full_name.localeCompare(b.full_name));
+  document.getElementById('payModalTtl').textContent='Add loan or salary advance';
+  document.getElementById('payModalBody').innerHTML=`
+    <div class="form-grp"><label class="form-lbl">Staff member *</label><select class="form-sel" id="ln-who" onchange="document.getElementById('ln-sub').value=(payState.staff.find(p=>p.id===this.value)||{}).subsidiary||'oaklands'"><option value="">Choose...</option>${people.map(p=>`<option value="${p.id}">${esc(p.full_name)} (${esc(PAY_SUB[p.subsidiary].name)})</option>`).join('')}</select></div>
+    <div class="form-row"><div class="form-grp"><label class="form-lbl">Type</label><select class="form-sel" id="ln-kind"><option value="loan">Loan</option><option value="advance">Salary advance</option></select></div>
+    <div class="form-grp"><label class="form-lbl">Taken off which payroll</label><select class="form-sel" id="ln-sub">${PAY_SUBS.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></div></div>
+    <div class="form-row"><div class="form-grp"><label class="form-lbl">Amount (₦) *</label><input class="form-input" id="ln-amt" inputmode="numeric" oninput="payLoanHint()"></div>
+    <div class="form-grp"><label class="form-lbl">Number of months *</label><input class="form-input" id="ln-n" inputmode="numeric" value="1" oninput="payLoanHint()"></div></div>
+    <div class="form-row"><div class="form-grp"><label class="form-lbl">First instalment</label><select class="form-sel" id="ln-from">${payMonthOpts(payMonth)}</select></div>
+    <div class="form-grp"><label class="form-lbl">Note</label><input class="form-input" id="ln-note"></div></div>
+    <div class="pay-note" id="ln-hint"></div>`;
+  document.getElementById('payModalFoot').innerHTML=`<button class="btn-ghost" onclick="closeModal('payModal')">Cancel</button><button class="btn-primary" onclick="paySaveLoan()">Save</button>`;
+  openModal('payModal');
+}
+function payLoanHint(){
+  const a=payNum(document.getElementById('ln-amt').value),n=Math.max(1,payNum(document.getElementById('ln-n').value));
+  document.getElementById('ln-hint').textContent=a?`${nairaFull(Math.round(a/n))} a month for ${n} month${n===1?'':'s'}${a%n?' (the last one is a little less)':''}.`:'';
+}
+async function paySaveLoan(){
+  const staff_id=document.getElementById('ln-who').value,principal=payNum(document.getElementById('ln-amt').value),n=Math.max(1,payNum(document.getElementById('ln-n').value));
+  if(!staff_id||!principal){showToast('Choose the staff member and type the amount.','warn');return;}
+  const{error}=await sb.from('staff_loans').insert({staff_id,principal,instalment:Math.round(principal/n),kind:document.getElementById('ln-kind').value,
+    subsidiary:document.getElementById('ln-sub').value,start_month:document.getElementById('ln-from').value,note:document.getElementById('ln-note').value.trim()||null});
+  if(error){showToast('Error: '+error.message,'err');return;}
+  closeModal('payModal');showToast('Saved. A draft payroll picks it up with "Update from staff list".','ok');loadPayrollPage();
+}
+async function payCancelLoan(id){
+  if(!confirm('Stop taking instalments for this loan? Instalments already on a payroll stay.'))return;
+  const{error}=await sb.from('staff_loans').update({status:'cancelled'}).eq('id',id);
+  if(error){showToast('Error: '+error.message,'err');return;}
+  loadPayrollPage();
+}
+
+// ── PAYROLL phase 3: approval, locking, exports ──────────────────────────
+// Needs migration_payroll_3.sql. Exports are made in the browser; nothing is stored on a server.
+const PAY_SHEET_NAME={bridgewaters:'BRIDGE WATERS',oaklands:'DE OAKLANDS',placia:'PLACIA'};
+// Headings on the bank schedules, as the admin writes them
+const PAY_SCHED_NAME={bridgewaters:"BRIDGE WATERS'",oaklands:"OAKLAND'S",placia:"PLACIA'S"};
+const PAY_LETTER_DEFAULT={to:'The Branch Manager',bank:'Union Bank',address:'3 Garden Avenue\nEnugu',attention:'Precious Udensi (MRS).',
+  signatory:'Sir Odeiga Jideonwo',title:'Group Chairman/Managing Director',
+  accounts:{bridgewaters:{name:'Bridge Waters Luxury',no:''},oaklands:{name:'Bridge Waters Luxury',no:''},placia:{name:'Bridge Waters Luxury',no:''}},
+  own_schedule_units:['Arena']};
+const payLetter=()=>({...PAY_LETTER_DEFAULT,...(payState.letter||{}),accounts:{...PAY_LETTER_DEFAULT.accounts,...(payState.letter?.accounts||{})}});
+
+// ── Amount in words, as on the bank letters ──
+function payWords(n){
+  const ones=['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
+  const tens=['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+  const two=x=>x<20?ones[x]:tens[Math.floor(x/10)]+(x%10?'-'+ones[x%10]:'');
+  const three=x=>{const h=Math.floor(x/100),r=x%100;return (h?ones[h]+' Hundred'+(r?' and ':''):'')+(r?two(r):'');};
+  n=Math.floor(Math.abs(n));if(!n)return 'Zero';
+  const parts=[];const scales=[[1e9,'Billion'],[1e6,'Million'],[1e3,'Thousand']];
+  for(const [v,l] of scales){const c=Math.floor(n/v);if(c){parts.push(three(c)+' '+l);n%=v;}}
+  if(n)parts.push((parts.length&&n<100?'and ':'')+three(n));
+  return parts.join(', ').replace(', and ',' and ');
+}
+function payNairaWords(amount){
+  const naira=Math.floor(amount+1e-9),kobo=Math.round((amount-naira)*100);
+  return `${payWords(naira)} Naira ${kobo?payWords(kobo):'Zero'} Kobo`;
+}
+const payMoney2=n=>Number(n).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2});
+function payLetterDate(d){
+  const x=new Date((d||lagosDay())+'T12:00:00'),day=x.getDate();
+  const suf=(day%10===1&&day!==11)?'ST':(day%10===2&&day!==12)?'ND':(day%10===3&&day!==13)?'RD':'TH';
+  return `${day}${suf} ${x.toLocaleDateString('en-GB',{month:'long',year:'numeric'})}`;
+}
+
+// Bank schedule groups: units listed in the settings (Arena) get their own schedule and letter
+function payGroups(){
+  const run=payRun.run,own=(payLetter().own_schedule_units||[]).map(u=>payKey(u));
+  const groups=[{key:'main',label:PAY_SHEET_NAME[run.subsidiary],sched:PAY_SCHED_NAME[run.subsidiary]+' SALARY SCHEDULE',unit:'',rows:[]}];
+  for(const l of payRun.lines){
+    const u=payKey(l.unit);let g=groups[0];
+    if(u&&own.includes(u)){g=groups.find(x=>x.key===u);if(!g){g={key:u,label:`${String(l.unit).toUpperCase()} (${PAY_SHEET_NAME[run.subsidiary]})`,sched:`${PAY_SCHED_NAME[run.subsidiary]} SALARY SCHEDULE (${String(l.unit).toUpperCase()})`,unit:String(l.unit),rows:[]};groups.push(g);}}
+    g.rows.push({l,c:payLineCalc(l)});
+  }
+  for(const g of groups){
+    g.bank=g.rows.filter(x=>x.l.account_no&&x.c.net>0);
+    g.outside=g.rows.filter(x=>!x.l.account_no&&x.c.net>0);
+    g.bankTotal=g.bank.reduce((a,x)=>a+x.c.net,0);
+  }
+  return groups.filter(g=>g.rows.length);
+}
+const payIsFinal=()=>['approved','paid'].includes(payRun.run.status);
+const payFileBase=()=>`${PAY_SUB[payRun.run.subsidiary].name} payroll ${payMonthLbl(payRun.run.month)}${payIsFinal()?'':' DRAFT'}`;
+
+// ── Status steps ──
+async function paySubmit(){
+  const checks=payRunChecks().filter(c=>c.lvl!=='info');
+  const bad=checks.filter(c=>c.lvl==='bad');
+  if(bad.length){showToast('Fix these first: '+bad.map(c=>c.t).join('; '),'warn');return;}
+  const warn=checks.filter(c=>c.lvl==='warn');
+  const T=payGroups().reduce((a,g)=>a+g.rows.reduce((s,x)=>s+x.c.net,0),0);
+  const msg=`Submit the ${PAY_SUB[payRun.run.subsidiary].name} payroll for ${payMonthLbl(payRun.run.month)} to the MD for approval?\n\nNet pay: ${nairaFull(T)}. Nothing on it can be changed after this unless it is sent back.`+
+    (warn.length?`\n\nYou are accepting these checks:\n• `+warn.map(c=>c.t).join('\n• '):'');
+  if(!confirm(msg))return;
+  const{error}=await sb.rpc('payroll_submit',{p_run:payRun.run.id});
+  if(error){showToast('Error: '+error.message,'err');return;}
+  showToast('Submitted. The MD can now approve it.','ok');loadPayrollPage();
+}
+async function payApprove(){
+  const r=payRun.run;
+  if(!confirm(`Approve the ${PAY_SUB[r.subsidiary].name} payroll for ${payMonthLbl(r.month)}?\n\nNet pay ${nairaFull(r.totals?.net||0)}, of which ${nairaFull(r.totals?.bank||0)} goes through the bank.`))return;
+  const{error}=await sb.rpc('payroll_approve',{p_run:r.id});
+  if(error){showToast('Error: '+error.message,'err');return;}
+  showToast('Approved. The bank schedule and debit letter are ready.','ok');loadPayrollPage();
+}
+async function paySendBack(){
+  const reason=prompt(payRun.run.status==='submitted'&&S.role!=='md'?'Why are you taking it back?':'What needs changing? The admin will see this.');
+  if(reason===null)return;
+  if(!reason.trim()){showToast('Give a reason.','warn');return;}
+  const{error}=await sb.rpc('payroll_send_back',{p_run:payRun.run.id,p_reason:reason.trim()});
+  if(error){showToast('Error: '+error.message,'err');return;}
+  showToast('Back to draft.','ok');loadPayrollPage();
+}
+function payOpenPaid(){
+  document.getElementById('payModalTtl').textContent='Mark as paid';
+  document.getElementById('payModalBody').innerHTML=`<div class="pay-note" style="margin-bottom:16px">Once the bank has paid the staff. After this the payroll can't be reopened.</div>
+    <div class="form-grp"><label class="form-lbl">Pay date</label><input class="form-input" type="date" id="pd-date" value="${lagosDay()}" style="max-width:220px"></div>`;
+  document.getElementById('payModalFoot').innerHTML=`<button class="btn-ghost" onclick="closeModal('payModal')">Cancel</button><button class="btn-primary" onclick="payMarkPaid()">Mark as paid</button>`;
+  openModal('payModal');
+}
+async function payMarkPaid(){
+  const{error}=await sb.rpc('payroll_mark_paid',{p_run:payRun.run.id,p_pay_date:document.getElementById('pd-date').value||null});
+  if(error){showToast('Error: '+error.message,'err');return;}
+  closeModal('payModal');showToast('Marked as paid.','ok');loadPayrollPage();
+}
+function payStatusBar(){
+  const r=payRun.run,md=S.role==='md';
+  const who=id=>staffList.find(p=>p.id===id)?.full_name||'';
+  const when=t=>t?new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'';
+  const ex=`<button class="btn-ghost" onclick="payExportSheet()"><i class="ph-light ph-microsoft-excel-logo"></i> Payroll sheet</button>
+    <button class="btn-ghost" onclick="payExportSchedule()"><i class="ph-light ph-bank"></i> Bank schedule</button>
+    <button class="btn-ghost" onclick="payPrintLetter()"><i class="ph-light ph-printer"></i> Debit letter</button>`;
+  let t,s,acts='';
+  if(r.status==='draft'){
+    t='Draft';s=r.sent_back_reason?`Sent back: “${esc(r.sent_back_reason)}”. Make the changes, then submit again.`:'Add the month\'s adjustments by clicking a person. Net pay is worked out for you. Exports are marked DRAFT until the MD approves.';
+    acts=`<button class="btn-primary" onclick="paySubmit()"><i class="ph-light ph-paper-plane-tilt"></i> Submit for MD approval</button>
+      <button class="btn-ghost" onclick="payResyncRun()"><i class="ph-light ph-arrows-clockwise"></i> Update from staff list</button>
+      <button class="btn-ghost" onclick="payOpenWedding()"><i class="ph-light ph-heart"></i> Wedding contribution</button>
+      <button class="btn-ghost" onclick="payDeleteRun()" title="Delete this draft" aria-label="Delete this draft"><i class="ph-light ph-trash"></i></button>`;
+  }else if(r.status==='submitted'){
+    t='Waiting for MD approval';s=`Submitted ${when(r.submitted_at)}${who(r.submitted_by)?' by '+esc(who(r.submitted_by)):''}. Locked: nothing can be changed unless it is sent back.`;
+    acts=md?`<button class="btn-primary" onclick="payApprove()"><i class="ph-light ph-check"></i> Approve</button><button class="btn-ghost" onclick="paySendBack()">Send back</button>`
+           :`<button class="btn-ghost" onclick="paySendBack()">Take back to draft</button>`;
+  }else if(r.status==='approved'){
+    t='Approved';s=`Approved by the MD ${when(r.approved_at)}. Print the debit letter and bank schedule, then mark as paid once the bank has paid.`;
+    acts=`<button class="btn-primary" onclick="payOpenPaid()"><i class="ph-light ph-check-circle"></i> Mark as paid</button>${md?'<button class="btn-ghost" onclick="paySendBack()">Reopen</button>':''}`;
+  }else{t='Paid';s=`Paid ${r.pay_date?payDMY(r.pay_date)+' '+r.pay_date.slice(0,4):when(r.paid_at)}. This payroll is closed.`;}
+  return `<div class="lock-bar ${r.status==='draft'?'off':'on'}"><div><div class="lb-t">${esc(PAY_SUB[r.subsidiary].name)} · ${esc(payMonthLbl(r.month))} · ${t}</div><div class="lb-s">${s}</div></div></div>
+    <div class="pay-bar" style="margin-top:-10px">${acts}<span class="grow"></span>${ex}</div>`;
+}
+// Every subsidiary's payroll for the month at a glance
+function payMonthSummary(){
+  const runs=(payState.runs||[]).filter(r=>r.month===payMonth);
+  if(!runs.length)return '';
+  const st={draft:'Draft',submitted:'Waiting for approval',approved:'Approved',paid:'Paid'};
+  return `<table class="park-tbl pay-tbl" style="margin-bottom:22px"><tr><th>${esc(payMonthLbl(payMonth))}</th><th>Status</th><th class="n">People</th><th class="n">Net pay</th><th class="n">Through the bank</th></tr>
+    ${PAY_SUBS.map(s=>{const r=runs.find(x=>x.subsidiary===s.id);const t=r?.totals;
+      return `<tr class="click" onclick="payRunSub='${s.id}';loadPayrollPage()"><td>${esc(s.name)}</td><td>${r?st[r.status]:'<span style="color:var(--muted)">Not started</span>'}</td>
+        <td class="n">${t?t.people:''}</td><td class="n">${t?nairaFull(t.net):r?'<span class="sub">at submission</span>':''}</td><td class="n">${t?nairaFull(t.bank):''}</td></tr>`;}).join('')}</table>`;
+}
+
+// ── Excel exports ──
+const PAY_SHEET_HDR=['S/NO','STAFF NAME','DEPARTMENT','UNIT','GROSS PAY','ALLOWANCE/ ARREARS','HAZARD ALLOWANCE','SALES SHORTAGE','LATE & SURCHARGES','LOANS & SAL ADVANCE','UNWRKD DAYS','WEDDING DEDUCTION','OTHER DEDUCTION','TOTAL DEDUCTION','NET PAY'];
+function payDownloadWb(wb,name){XLSX.writeFile(wb,name.replace(/[\\/:*?"<>|]/g,'-')+'.xlsx');}
+function payAoaSheet(aoa,widths,merges){
+  const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=widths.map(w=>({wch:w}));if(merges)ws['!merges']=merges;return ws;
+}
+async function payExportSheet(){
+  try{await payLoadXLSX();}catch(e){showToast(e.message,'err');return;}
+  const r=payRun.run,wb=XLSX.utils.book_new(),draft=payIsFinal()?'':' (DRAFT)';
+  for(const g of payGroups()){
+    const aoa=[[`${g.label} SALARY STRUCTURE FOR THE MONTH OF ${payMonthLbl(r.month).toUpperCase()}${draft}`],[],PAY_SHEET_HDR];
+    const tot=new Array(11).fill(0);
+    g.rows.forEach(({l,c},i)=>{
+      const v=[c.gross,c.col.allow,c.col.hazard,c.col.shortage,c.col.surcharge,c.col.loan,c.col.unworked,c.col.wedding,c.col.other,c.ded,c.net];
+      v.forEach((x,k)=>tot[k]+=x);
+      aoa.push([i+1,l.full_name,(l.job_title||'').toUpperCase(),l.unit||'',...v.map(x=>x||null)]);
+    });
+    aoa.push([null,'TOTAL',null,null,...tot]);
+    XLSX.utils.book_append_sheet(wb,payAoaSheet(aoa,[6,32,24,10,12,12,10,10,11,11,10,10,10,11,12],[{s:{r:0,c:0},e:{r:0,c:14}}]),g.label.slice(0,31).replace(/[\\/?*[\]:]/g,''));
+  }
+  // Every adjustment, itemised, so each figure on the sheet can be traced
+  const adj=[['STAFF NAME','TYPE','DAYS','REFERENCE','NOTE','ADDITION','DEDUCTION','SUGGESTED BY THE APP']];
+  for(const l of payRun.lines)for(const a of payRun.adjs.filter(a=>a.line_id===l.id)){const t=PAY_ADJ[a.type];adj.push([l.full_name,t.l,a.days||null,a.reference||'',a.note||'',t.add?Number(a.amount):null,t.add?null:Number(a.amount),a.auto?'Yes':'']);}
+  XLSX.utils.book_append_sheet(wb,payAoaSheet(adj,[32,22,6,14,44,11,11,10]),'Adjustments');
+  payDownloadWb(wb,payFileBase()+' - payroll sheet');
+}
+async function payExportSchedule(){
+  try{await payLoadXLSX();}catch(e){showToast(e.message,'err');return;}
+  const r=payRun.run,wb=XLSX.utils.book_new(),draft=payIsFinal()?'':' (DRAFT)';const outside=[];
+  for(const g of payGroups()){
+    const aoa=[[`${g.sched}${draft}`],[`SALARY BANK SCHEDULE FOR THE MONTH OF ${payMonthLbl(r.month).toUpperCase()}`],['S/NO','NAME OF STAFF','ACCOUNT NO','NET PAY']];
+    g.bank.forEach(({l,c},i)=>aoa.push([i+1,l.account_name&&payNameKey(l.account_name)!==payNameKey(l.full_name)?`${l.account_name} (${l.full_name})`:l.full_name,{t:'s',v:String(l.account_no)},c.net]));
+    aoa.push([null,'TOTAL',null,g.bankTotal]);
+    outside.push(...g.outside.map(x=>({...x,g:g.label})));
+    XLSX.utils.book_append_sheet(wb,payAoaSheet(aoa,[6,40,15,14],[{s:{r:0,c:0},e:{r:0,c:3}},{s:{r:1,c:0},e:{r:1,c:3}}]),g.label.slice(0,31).replace(/[\\/?*[\]:]/g,''));
+  }
+  if(outside.length){
+    const aoa=[['PAID OUTSIDE THE BANK SCHEDULE (no bank account)'],[],['S/NO','NAME OF STAFF','SCHEDULE','NET PAY']];
+    outside.forEach((x,i)=>aoa.push([i+1,x.l.full_name,x.g,x.c.net]));
+    aoa.push([null,'TOTAL',null,outside.reduce((a,x)=>a+x.c.net,0)]);
+    XLSX.utils.book_append_sheet(wb,payAoaSheet(aoa,[6,40,24,14]),'Not on schedule');
+  }
+  payDownloadWb(wb,payFileBase()+' - bank schedule');
+}
+
+// ── Debit letter, with its schedule attached, to print or save as PDF ──
+function payPrintLetter(){
+  const r=payRun.run,L=payLetter(),acct=L.accounts[r.subsidiary]||{name:'',no:''},groups=payGroups();
+  if(!acct.no&&!confirm(`No debit account number is set for ${PAY_SUB[r.subsidiary].name}. Print with a blank space for it? (Set it under "Bank letter settings".)`))return;
+  // The letter must match what the MD approved
+  if(payIsFinal()&&r.totals){const sum=groups.reduce((a,g)=>a+g.bankTotal,0);if(Math.round(sum)!==Math.round(Number(r.totals.bank))){showToast(`The schedule (${nairaFull(sum)}) doesn't match the approved bank total (${nairaFull(r.totals.bank)}). Ask the MD to reopen and approve again.`,'err');return;}}
+  const draft=!payIsFinal(),date=payLetterDate(r.pay_date),month=payMonthLbl(r.month),no=acct.no||'____________';
+  const e=esc;
+  const pages=groups.filter(g=>g.bank.length).map(g=>`
+    <section class="pg">${draft?'<div class="wm">DRAFT – NOT APPROVED</div>':''}
+      <div class="row"><div>${e(L.to)}<br>${e(L.bank)}<br>${e(L.address).replace(/\n/g,'<br>')}</div><div class="date">${e(date)}</div></div>
+      ${L.attention?`<p><b>Attention ${e(L.attention)}</b></p>`:''}
+      <p>Dear Sir,</p>
+      <p class="subj">AUTHORITY TO DEBIT OUR ACCOUNT NO: ${e(no)} WITH ${payMoney2(g.bankTotal)}</p>
+      <p>By this letter, you have my authority to debit ${e(acct.name)} Account No ${e(no)} with the sum of ${payMoney2(g.bankTotal)} (${e(payNairaWords(g.bankTotal))}) only, credit our staff as per attached salary schedule for the month of ${e(month)} salaries${g.unit?' ('+e(g.unit)+')':''}.</p>
+      <p>Kindly process immediately, to enable our staff receive their salaries today.</p>
+      <p style="margin-top:36px">Yours sincerely,</p>
+      <div class="sign">${e(L.signatory)}<br>${e(L.title)}</div>
+    </section>
+    <section class="pg">${draft?'<div class="wm">DRAFT – NOT APPROVED</div>':''}
+      <h2>${e(g.sched)}</h2><h3>SALARY BANK SCHEDULE FOR THE MONTH OF ${e(month.toUpperCase())}</h3>
+      <table><tr><th>S/NO</th><th>NAME OF STAFF</th><th>${e(L.bank.toUpperCase())} ACCOUNT NO</th><th class="n">NET PAY</th></tr>
+      ${g.bank.map(({l,c},i)=>`<tr><td>${i+1}</td><td>${e(l.account_name&&payNameKey(l.account_name)!==payNameKey(l.full_name)?l.account_name+' ('+l.full_name+')':l.full_name)}</td><td>${e(l.account_no)}</td><td class="n">${Number(c.net).toLocaleString('en-NG')}</td></tr>`).join('')}
+      <tr class="tot"><td></td><td>TOTAL</td><td></td><td class="n">${Number(g.bankTotal).toLocaleString('en-NG')}</td></tr></table>
+      <p style="margin-top:40px">AUTHORIZATION ____________________________</p>
+    </section>`).join('');
+  if(!pages){showToast('Nobody on this payroll is paid through the bank.','warn');return;}
+  const w=window.open('','_blank');
+  if(!w){showToast('Allow pop-ups for this site to print the letter.','warn');return;}
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${e(payFileBase())} - debit letter</title><style>
+    @page{size:A4;margin:22mm 20mm}
+    body{font-family:'Times New Roman',serif;font-size:13pt;color:#000;line-height:1.5;margin:0}
+    .pg{page-break-after:always;position:relative;min-height:240mm}.pg:last-child{page-break-after:auto}
+    .row{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:22px}.date{white-space:nowrap}
+    .subj{font-weight:bold;text-decoration:underline}.sign{margin-top:46px}
+    h2,h3{text-align:center;margin:0 0 4px;font-size:13pt}h3{margin-bottom:16px;font-weight:normal}
+    table{width:100%;border-collapse:collapse;font-size:11.5pt}td,th{border:1px solid #000;padding:4px 6px;text-align:left}.n{text-align:right}
+    tr.tot td{font-weight:bold}
+    .wm{position:absolute;top:40%;left:0;right:0;text-align:center;font-size:44pt;color:rgba(200,0,0,.18);transform:rotate(-24deg);pointer-events:none;font-family:Arial,sans-serif;font-weight:bold}
+    .bar{font-family:Arial,sans-serif;font-size:13px;background:#f4f6f8;padding:10px 14px;margin-bottom:18px}@media print{.bar{display:none}}
+  </style></head><body><div class="bar">Print this page, or choose "Save as PDF" in the print window. ${groups.filter(g=>g.bank.length).length>1?'There is one letter and schedule for each bank schedule.':''}</div>${pages}</body></html>`);
+  w.document.close();w.focus();setTimeout(()=>w.print(),400);
+}
+
+// ── Bank letter settings ──
+function payOpenLetterSettings(){
+  const L=payLetter();const v=x=>esc(x||'');
+  document.getElementById('payModalTtl').textContent='Bank letter settings';
+  document.getElementById('payModalBody').innerHTML=`<div class="pay-note" style="margin-bottom:16px">Used on the debit letter. Only the admin and MD can see these.</div>
+    <div class="form-row"><div class="form-grp"><label class="form-lbl">Addressed to</label><input class="form-input" id="lt-to" value="${v(L.to)}"></div>
+    <div class="form-grp"><label class="form-lbl">Bank</label><input class="form-input" id="lt-bank" value="${v(L.bank)}"></div></div>
+    <div class="form-row"><div class="form-grp"><label class="form-lbl">Branch address</label><textarea class="form-ta" id="lt-addr" rows="2">${v(L.address)}</textarea></div>
+    <div class="form-grp"><label class="form-lbl">Attention</label><input class="form-input" id="lt-att" value="${v(L.attention)}"></div></div>
+    <div class="form-row"><div class="form-grp"><label class="form-lbl">Signed by</label><input class="form-input" id="lt-sig" value="${v(L.signatory)}"></div>
+    <div class="form-grp"><label class="form-lbl">Title</label><input class="form-input" id="lt-title" value="${v(L.title)}"></div></div>
+    <h4 style="font-size:15px;font-weight:500;margin:10px 0 10px">Account debited for each subsidiary</h4>
+    ${PAY_SUBS.map(s=>`<div class="form-row"><div class="form-grp"><label class="form-lbl">${esc(s.name)}: account name</label><input class="form-input" id="lt-an-${s.id}" value="${v(L.accounts[s.id]?.name)}"></div>
+      <div class="form-grp"><label class="form-lbl">${esc(s.name)}: account number</label><input class="form-input" id="lt-no-${s.id}" inputmode="numeric" value="${v(L.accounts[s.id]?.no)}"></div></div>`).join('')}
+    <div class="form-grp"><label class="form-lbl">Units with their own bank schedule and letter (comma separated)</label><input class="form-input" id="lt-units" value="${v((L.own_schedule_units||[]).join(', '))}"></div>`;
+  document.getElementById('payModalFoot').innerHTML=`<button class="btn-ghost" onclick="closeModal('payModal')">Cancel</button><button class="btn-primary" onclick="paySaveLetterSettings()">Save</button>`;
+  openModal('payModal');
+}
+async function paySaveLetterSettings(){
+  const g=id=>document.getElementById(id).value.trim();
+  const val={to:g('lt-to'),bank:g('lt-bank'),address:g('lt-addr'),attention:g('lt-att'),signatory:g('lt-sig'),title:g('lt-title'),
+    accounts:Object.fromEntries(PAY_SUBS.map(s=>[s.id,{name:g('lt-an-'+s.id),no:g('lt-no-'+s.id).replace(/\D/g,'')}])),
+    own_schedule_units:g('lt-units').split(',').map(x=>x.trim()).filter(Boolean)};
+  const{error}=await sb.rpc('payroll_set_letter',{p_value:val});
+  if(error){showToast('Error: '+error.message,'err');return;}
+  closeModal('payModal');showToast('Saved.','ok');loadPayrollPage();
 }
 
 async function loadDevicesPage(){
