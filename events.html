@@ -356,6 +356,23 @@ button{font-family:inherit}
 .dev-warn{font-size:12.5px;color:var(--warn);background:var(--warn-bg);padding:3px 8px;border-radius:var(--r)}
 @media(max-width:700px){.dev-row{grid-template-columns:1fr;gap:8px}.dev-acts{justify-content:flex-start}}
 
+/* Amusement park page */
+.park-range{display:flex;gap:8px;margin-bottom:22px;flex-wrap:wrap}
+.park-range button{height:36px;padding:0 14px}
+.park-range button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.park-cols{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:40px;margin-bottom:44px}
+@media(max-width:900px){.park-cols{grid-template-columns:1fr;gap:28px}}
+.park-tbl{width:100%;border-collapse:collapse;border-top:1px solid var(--ink);font-size:14.5px}
+.park-tbl td,.park-tbl th{padding:12px 6px;border-bottom:1px solid var(--line);text-align:left}
+.park-tbl th{font-size:12.5px;color:var(--muted);font-weight:400}
+.park-tbl .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.park-price{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.park-price input{width:110px;height:36px}
+.park-price button{height:36px;padding:0 12px}
+.park-off{opacity:.5}
+.park-add{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:16px 6px}
+.park-add input{height:38px}
+
 /* Shown to staff on a phone that hasn't been approved */
 .gate{position:fixed;inset:0;z-index:300;background:var(--deep);display:none;align-items:center;justify-content:center;padding:28px;overflow:auto}
 .gate.show{display:flex}
@@ -610,6 +627,10 @@ button{font-family:inherit}
       <div class="nav-icon"><i class="ph-light ph-device-mobile"></i></div>
       <div class="nav-txt"><span>Approved phones</span><span class="nav-count" id="devNavCount"></span></div>
     </div>
+    <div class="nav-item" id="navPark" data-page="park" style="display:none" onclick="switchPage('park');closeMobSidebar()">
+      <div class="nav-icon"><i class="ph-light ph-ticket"></i></div>
+      <div class="nav-txt"><span>Amusement park</span></div>
+    </div>
     <div class="nav-item" id="navStaff" style="display:none">
       <div class="nav-icon"><i class="ph-light ph-users-three"></i></div>
       <div class="nav-txt"><span>HR and staff</span></div>
@@ -743,6 +764,13 @@ button{font-family:inherit}
     </div>
     <div id="devBody"></div>
   </div>
+
+  <div class="content" id="pagePark" style="display:none">
+    <div class="staff-page-hdr">
+      <div style="font-size:15px;color:var(--muted);max-width:640px;line-height:1.6" id="parkIntro"></div>
+    </div>
+    <div id="parkBody"></div>
+  </div>
 </main>
 </div>
 
@@ -843,6 +871,8 @@ button{font-family:inherit}
             <option value="admin">Admin</option>
             <option value="storekeeper">Store Keeper</option>
             <option value="cashier">Cashier</option>
+            <option value="park_till">Park till (Oakland ticket till, not a person)</option>
+            <option value="gm">General Manager (book events and raise requisitions)</option>
           </select>
         </div>
         <div class="form-grp" id="st-prop-grp"><label class="form-lbl">Property assignment</label>
@@ -1050,6 +1080,8 @@ const ROLES={
   md:               {label:'MD',               initials:'MD',canBook:false, canOverrideReq:true},
   storekeeper:      {label:'Store Keeper',      initials:'SK',canBook:false, canRaiseReq:true},
   cashier:          {label:'Cashier',           initials:'CA',canBook:false, canPayReq:true},
+  park_till:        {label:'Park till',         initials:'PT',canBook:false},
+  gm:               {label:'General Manager',   initials:'GM',canBook:true,  canRaiseReq:true},
 };
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const KEY='bw_ev3';
@@ -1100,6 +1132,13 @@ async function initSupabase(){
     const{data:{session}}=await sb.auth.getSession();
     if(session){
       currentUser=session.user;
+      // A till account belongs on the till. Refuse it here before this browser is registered as its device.
+      const{data:who}=await sb.from('profiles').select('role').eq('id',session.user.id).single();
+      if(who?.role==='park_till'){
+        await sb.auth.signOut();
+        alert('This account is for the Oakland park till. Sign in to it on the till (supervisor screen), not in the portal.');
+        window.location.href=PORTAL_URL;return false;
+      }
       if(!(await runDeviceGate()))return false;
       const{data:profile}=await sb.from('profiles').select('*').eq('id',session.user.id).single();
       if(profile){
@@ -1266,9 +1305,10 @@ function switchPage(p){
   document.getElementById('pageReq').style.display=p==='requisitions'?'':'none';
   document.getElementById('pageStaff').style.display=p==='staff'?'':'none';
   document.getElementById('pageDevices').style.display=p==='devices'?'':'none';
+  document.getElementById('pagePark').style.display=p==='park'?'':'none';
   document.getElementById('evToolbar').style.display=p==='events'?'flex':'none';
   document.getElementById('calGrid').dataset.canbooking=ROLES[S.role].canBook&&p==='events'?'1':'';
-  const titles={dashboard:'Executive overview',events:'Event booking',requisitions:'Requisitions',staff:'HR and staff',devices:'Approved phones'};
+  const titles={dashboard:'Executive overview',events:'Event booking',requisitions:'Requisitions',staff:'HR and staff',devices:'Approved phones',park:'Amusement park'};
   if(p==='dashboard')renderDashboard();
   document.getElementById('pageTitle').textContent=titles[p]||'Event Booking';
   if(p==='events'){showMapSection(S.role==='admin'||S.role==='md');}
@@ -1279,6 +1319,7 @@ function switchPage(p){
   }
   if(p==='staff')renderStaffPage();
   if(p==='devices')loadDevicesPage();
+  if(p==='park')loadParkPage();
 }
 
 function changeRole(r){
@@ -1297,7 +1338,7 @@ function changeRole(r){
 function updateLocPill(){
   const pill=document.getElementById('locPill');
   if(!pill)return;
-  if(S.role==='cashier'){
+  if(S.role==='cashier'||S.role==='gm'){
     const names=S.locationIds.map(id=>PM[id]).filter(Boolean).map(p=>p.name+', '+p.city);
     if(!names.length){pill.classList.remove('show');return;}
     pill.textContent=names.length>2?names.length+' locations':names.join(' + ');
@@ -1326,6 +1367,8 @@ function updateNavForRole(role){
   if(navDash)navDash.style.display=role==='md'?'':'none';
   const navDev=document.getElementById('navDevices');
   if(navDev)navDev.style.display=(role==='admin'||role==='md')?'':'none';
+  const navPark=document.getElementById('navPark');
+  if(navPark)navPark.style.display=(role==='admin'||role==='md')?'':'none';
   const navStaff=document.getElementById('navStaff');
   if(!navStaff)return;
   if(role==='admin'){
@@ -1354,6 +1397,8 @@ async function fetchStaff(){
 // The locations a cashier covers. Falls back to the single location on her profile
 // if the cashier_locations table has not been created yet.
 async function fetchMyLocations(profile){
+  // A General Manager covers their whole branch (for Oakland: the hotel and the park)
+  if(profile.role==='gm')return withBranchSiblings(profile.property_id?[profile.property_id]:[]);
   if(profile.role!=='cashier')return[];
   try{
     const{data,error}=await sb.from('cashier_locations').select('property_id').eq('user_id',profile.id);
@@ -1445,7 +1490,7 @@ async function submitNewStaff(){
   const role=document.getElementById('st-role').value;
   const isCash=role==='cashier';
   const cashIds=isCash?checkedLocs('st-loc'):[];
-  const propId=isCash?(cashIds[0]||null):(document.getElementById('st-prop').value||null);
+  const propId=isCash?(cashIds[0]||null):role==='park_till'?'oak_park':(document.getElementById('st-prop').value||null);
   const pass=document.getElementById('st-pass').value;
   if(!name||!email||!role||!pass){showToast('Please fill in all required fields.','warn');return;}
   if(pass.length<8){showToast('Password must be at least 8 characters.','warn');return;}
@@ -1630,6 +1675,7 @@ function renderStats(){
       {lbl:'Total Paid',val:fmtMoney(reqs.filter(r=>r.status==='paid').reduce((s,r)=>s+(r.total_amount||0),0)),sub:'all time'},
     ],
   };
+  rStats.gm=rStats.banqueting_manager;
   const stats=rStats[S.role]||rStats['admin'];
   document.getElementById('statsGrid').innerHTML=stats.map(s=>`<div class="stat-card"><div class="stat-inner"><div class="stat-lbl">${s.lbl}</div><div class="stat-val">${s.val}</div><div class="stat-sub"><span>${s.sub}</span></div></div></div>`).join('');
   if(S.page==='events')showMapSection(S.role==='admin'||S.role==='md');
@@ -1798,7 +1844,7 @@ const filesFor=propId=>REQ_FILES.filter(f=>fileAllowed(f,propId));
 // Files worth offering in the list filter: every file for admin/MD, otherwise only those for the user's own locations
 function filterFiles(){
   if(S.role==='admin'||S.role==='md'||S.role==='bdm')return REQ_FILES;
-  const locs=S.role==='cashier'?S.locationIds:[S.propertyId];
+  const locs=S.role==='cashier'||S.role==='gm'?S.locationIds:[S.propertyId];
   return REQ_FILES.filter(f=>locs.some(l=>fileAllowed(f,l)));
 }
 let reqFileFilter='';
@@ -1808,9 +1854,9 @@ let reqLocFilter='';
 function setReqLocFilter(v){reqLocFilter=v;renderReqPage();}
 const propLabel=id=>{const p=PM[id];return p?p.name+', '+p.city:''};
 function locBadge(r){return r.property_id&&PM[r.property_id]?`<span class="req-loc">${esc(propLabel(r.property_id))}</span>`:`<span class="req-loc unset">Location not set</span>`}
-function locOptions(selected,placeholder,withNone){const cash=S.role==='cashier';return`<option value="">${placeholder}</option>`+PROPERTIES.filter(p=>!cash||S.locationIds.includes(p.id)).map(p=>`<option value="${p.id}"${p.id===selected?' selected':''}>${esc(p.name+', '+p.city)}</option>`).join('')+(withNone&&!cash?`<option value="_none"${selected==='_none'?' selected':''}>Location not set</option>`:'');}
+function locOptions(selected,placeholder,withNone){const cash=S.role==='cashier'||S.role==='gm';return`<option value="">${placeholder}</option>`+PROPERTIES.filter(p=>!cash||S.locationIds.includes(p.id)).map(p=>`<option value="${p.id}"${p.id===selected?' selected':''}>${esc(p.name+', '+p.city)}</option>`).join('')+(withNone&&!cash?`<option value="_none"${selected==='_none'?' selected':''}>Location not set</option>`:'');}
 // Admin and MD see every location; a cashier covering more than one location gets the filter too
-const seesAllLocations=()=>S.role==='admin'||S.role==='md'||(S.role==='cashier'&&S.locationIds.length>1);
+const seesAllLocations=()=>S.role==='admin'||S.role==='md'||((S.role==='cashier'||S.role==='gm')&&S.locationIds.length>1);
 function fileOptions(selected,placeholder,list){list=list||REQ_FILES;if(selected&&!list.includes(selected))list=[...list,selected];return`<option value="">${placeholder||'Select a file'}</option>`+list.map(f=>`<option value="${esc(f)}"${f===selected?' selected':''}>${esc(f)}</option>`).join('');}
 
 // Inserts one or many requisitions in a single call (all or nothing)
@@ -1851,7 +1897,7 @@ function nairaFull(n){return'₦'+Number(n||0).toLocaleString('en-NG',{minimumFr
 function getFilteredReqs(tab){
   const role=S.role;
   let list=[...reqs];
-  if(role==='banqueting_manager'||role==='storekeeper'){
+  if(role==='banqueting_manager'||role==='storekeeper'||role==='gm'){
     list=list.filter(r=>r.raised_by_role===role||(currentUser&&r.raised_by===currentUser.id));
   }
   if(reqFileFilter)list=list.filter(r=>(r.file||'')===reqFileFilter);
@@ -1863,7 +1909,7 @@ function getFilteredReqs(tab){
 function getReqTabs(){
   const role=S.role;
   if(role==='cashier')return[{id:'approved',label:'For Payment'},{id:'paid',label:'Paid'}];
-  if(role==='banqueting_manager'||role==='storekeeper')return[{id:'pending',label:'Pending'},{id:'queried',label:'Queried'},{id:'approved',label:'Approved'},{id:'paid',label:'Paid'},{id:'rejected',label:'Rejected'}];
+  if(role==='banqueting_manager'||role==='storekeeper'||role==='gm')return[{id:'pending',label:'Pending'},{id:'queried',label:'Queried'},{id:'approved',label:'Approved'},{id:'paid',label:'Paid'},{id:'rejected',label:'Rejected'}];
   return[{id:'pending',label:'Pending'},{id:'queried',label:'Queried'},{id:'approved',label:'Approved'},{id:'paid',label:'Paid'},{id:'rejected',label:'Rejected'},{id:'all',label:'All'}];
 }
 
@@ -1884,11 +1930,11 @@ function updateNavCount(){
 
 function renderReqPage(){
   const role=S.role;
-  const raiser=role==='banqueting_manager'||role==='storekeeper'||role==='admin';
+  const raiser=role==='banqueting_manager'||role==='storekeeper'||role==='admin'||role==='gm';
   const btn=document.getElementById('newReqBtn');
   if(btn)btn.style.display=raiser?'inline-flex':'none';
   const sub=document.getElementById('reqSubtitle');
-  if(sub){const m={banqueting_manager:'Your procurement requests for events',storekeeper:'Your kitchen and supplies requests',admin:'Raise requisitions straight to the cashier, and review incoming ones',cashier:'Process payments for approved requests',md:'Oversee, edit, approve, query or reject requisitions',bdm:'Requisition overview'};sub.textContent=m[role]||'';}
+  if(sub){const m={banqueting_manager:'Your procurement requests for events',storekeeper:'Your kitchen and supplies requests',admin:'Raise requisitions straight to the cashier, and review incoming ones',cashier:'Process payments for approved requests',md:'Oversee, edit, approve, query or reject requisitions',bdm:'Requisition overview',gm:'Your requisitions for your branch locations'};sub.textContent=m[role]||'';}
   const ff=document.getElementById('reqFileFilter');
   if(ff){
     const filed=reqs.some(r=>r.file);
@@ -1926,7 +1972,9 @@ function renderReqPage(){
 // ── CREATE ────────────────────────────────────────────────────
 // Everyone who raises requisitions (storekeeper, banqueting manager, admin) works the same way:
 // one section per file, and each section becomes its own requisition.
-const usesFiles=()=>S.role==='storekeeper'||S.role==='admin'||S.role==='banqueting_manager';
+const usesFiles=()=>S.role==='storekeeper'||S.role==='admin'||S.role==='banqueting_manager'||S.role==='gm';
+// Admin picks any location; a General Manager picks one of their branch's locations (e.g. Oakland Hotel or Oakland Park)
+const choosesReqLoc=()=>S.role==='admin'||(S.role==='gm'&&S.locationIds.length>1);
 // Admin requisitions skip review and go straight to the cashier; only the MD can then inspect, adjust or reject them
 const goesStraightToCashier=()=>S.role==='admin';
 
@@ -1940,8 +1988,8 @@ function openNewReq(){
   document.getElementById('rqAddFileBtn').style.display=multi?'':'none';
   // Admin works across all locations, so she says which one this requisition is for
   const lg=document.getElementById('rqLocGrp');
-  lg.style.display=S.role==='admin'?'':'none';
-  if(S.role==='admin'){const sel=document.getElementById('rq-loc');sel.innerHTML=locOptions(S.propertyId||'','Select a location');sel.onchange=refreshReqFileLists;}
+  lg.style.display=choosesReqLoc()?'':'none';
+  if(choosesReqLoc()){const sel=document.getElementById('rq-loc');sel.innerHTML=locOptions(S.propertyId||'','Select a location');sel.onchange=refreshReqFileLists;}
   addReqSection();
   calcReqTotal();
   openModal('reqModal');
@@ -1974,7 +2022,7 @@ function addReqSection(){
 function removeReqSection(btn){btn.closest('.rq-sec').remove();updateReqSectionUi();calcReqTotal();syncReqFiles();}
 
 // Location this new requisition is for: the admin picks it, everyone else raises for their own
-const reqFormLoc=()=>S.role==='admin'?(document.getElementById('rq-loc')?.value||''):(S.propertyId||'');
+const reqFormLoc=()=>choosesReqLoc()?(document.getElementById('rq-loc')?.value||''):(S.propertyId||'');
 // Admin changed the location: offer only that location's files (e.g. Kitchen Lounge only for Oakland)
 function refreshReqFileLists(){
   const list=filesFor(reqFormLoc());
@@ -2036,8 +2084,8 @@ async function submitReq(){
   const secs=[...document.querySelectorAll('#rqSections .rq-sec')];
   const notes=document.getElementById('rq-notes').value.trim();
   const batch=secs.length>1?(crypto.randomUUID?crypto.randomUUID():String(Date.now())):null;
-  const locId=S.role==='admin'?document.getElementById('rq-loc').value:(S.propertyId||'');
-  if(S.role==='admin'&&!locId){showToast('Select a location','warn');return;}
+  const locId=choosesReqLoc()?document.getElementById('rq-loc').value:(S.propertyId||'');
+  if(choosesReqLoc()&&!locId){showToast('Select a location','warn');return;}
   const rows=[];
   for(const sec of secs){
     const file=multi?sec.querySelector('.rq-file').value:'';
@@ -2560,6 +2608,124 @@ function updateDevBadge(){
   const n=devList.filter(d=>d.status==='pending').length;
   el.textContent=n;el.classList.toggle('show',n>0);
 }
+// ── AMUSEMENT PARK (till sales and ride prices) ───────────────
+// MD sees takings uploaded by the park tills. Admin and MD set ride prices; the tills pick
+// them up the next time they have internet. Needs migration_park_till.sql.
+let parkRange='today',parkState=null;
+const lagosDay=(d=new Date())=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Lagos'}).format(d);
+function parkDates(){
+  const to=lagosDay();
+  if(parkRange==='today')return{from:to,to};
+  if(parkRange==='week')return{from:lagosDay(new Date(Date.now()-6*864e5)),to};
+  return{from:to.slice(0,8)+'01',to};
+}
+async function loadParkPage(){
+  const body=document.getElementById('parkBody');
+  document.getElementById('parkIntro').textContent=S.role==='md'
+    ?'Takings from the Oakland park tills, uploaded whenever a till has internet, and the ride prices the tills use.'
+    :'Ride prices for the Oakland park tills. A change reaches the tills the next time they have internet. Takings are visible to the MD.';
+  if(!parkState)body.innerHTML='<p style="color:var(--muted);font-size:14px">Loading...</p>';
+  try{
+    const{from,to}=parkDates();
+    const [rides,prices,fin,sum]=await Promise.all([
+      sb.from('park_rides').select('*').order('sort'),
+      sb.from('park_prices').select('*').order('effective_from',{ascending:false}),
+      sb.from('app_settings').select('value').eq('key','park_prices_final').maybeSingle(),
+      S.role==='md'?sb.rpc('park_summary',{p_from:from,p_to:to}):Promise.resolve({data:null,error:null}),
+    ]);
+    const err=rides.error||prices.error||sum.error;
+    if(err)throw err;
+    const now=Date.now();
+    const current={};
+    for(const p of prices.data)if(new Date(p.effective_from).getTime()<=now&&!current[p.ride_id])current[p.ride_id]=p;
+    parkState={rides:rides.data,current,final:fin.data?.value===true,sum:sum.data};
+    renderPark();
+  }catch(e){
+    if(/park_|does not exist|schema cache/i.test(e.message||''))
+      body.innerHTML=`<div class="empty-req"><i class="ph-light ph-ticket"></i><div class="t">Park tills are not set up yet</div><p>Run <b>migration_park_till.sql</b> once in the Supabase SQL Editor, then reload this page.</p></div>`;
+    else body.innerHTML=`<div class="empty-req"><i class="ph-light ph-warning-circle"></i><div class="t">Could not load the park</div><p>${esc(e.message||'Unknown error')}</p></div>`;
+  }
+}
+function renderPark(){
+  const body=document.getElementById('parkBody');if(!body||!parkState)return;
+  const{rides,current,final,sum}=parkState;
+  let h='';
+  if(S.role==='md'&&sum){
+    const r=(k,l)=>`<button class="btn-ghost${parkRange===k?' on':''}" onclick="parkRange='${k}';loadParkPage()">${l}</button>`;
+    const tenderLbl={cash:'Cash',pos:'POS card',transfer:'Transfer'};
+    const tills=Object.entries(sum.byTill||{});
+    h+=`<div class="park-range">${r('today','Today')}${r('week','Last 7 days')}${r('month','This month')}</div>
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-lbl">Takings</div><div class="stat-val">${fmtMoney(sum.total)}</div><div class="stat-sub">${nairaFull(sum.total)}</div></div>
+      <div class="stat-card"><div class="stat-lbl">Tickets</div><div class="stat-val">${Number(sum.tickets).toLocaleString()}</div><div class="stat-sub">${Number(sum.sales).toLocaleString()} sale${sum.sales==1?'':'s'}</div></div>
+      <div class="stat-card"><div class="stat-lbl">Reprints</div><div class="stat-val">${sum.reprints}</div><div class="stat-sub">Tickets printed again</div></div>
+      <div class="stat-card"><div class="stat-lbl">Last upload</div><div class="stat-val" style="font-size:28px">${sum.lastUpload?devAgo(sum.lastUpload):'Never'}</div><div class="stat-sub">From any till</div></div>
+    </div>
+    <div class="park-cols">
+      <div class="dev-sec"><h3>By ride</h3><div class="dev-sub">${sum.byRide.length?'Tickets and takings per ride':'No sales in this period'}</div>
+        <table class="park-tbl"><tr><th>Ride</th><th class="n">Tickets</th><th class="n">Takings</th></tr>
+        ${sum.byRide.map(x=>`<tr><td>${esc(x.ride)}</td><td class="n">${x.tickets}</td><td class="n">${nairaFull(x.total)}</td></tr>`).join('')}</table></div>
+      <div class="dev-sec"><h3>By payment</h3><div class="dev-sub">Cash should match the till drawer</div>
+        <table class="park-tbl">${['cash','pos','transfer'].map(k=>`<tr><td>${tenderLbl[k]}</td><td class="n">${nairaFull(sum.byTender[k]||0)}</td></tr>`).join('')}
+        ${tills.length>1?tills.map(([t,v])=>`<tr><td>Till ${esc(t.replace(/^T/,''))}</td><td class="n">${nairaFull(v)}</td></tr>`).join(''):''}</table></div>
+    </div>`;
+  }
+  h+=`<div class="lock-bar ${final?'on':'off'}">
+    <div><div class="lb-t">${final?'Prices are final':'Sample prices'}</div>
+    <div class="lb-s">${final?'Tickets print normally.':'Every ticket prints "SAMPLE - NOT VALID FOR RIDES" until you confirm the prices below are right.'}</div></div>
+    <button class="${final?'btn-ghost':'btn-primary'}" onclick="parkSetFinal(${!final})">${final?'Back to sample prices':'Prices are right, make them final'}</button>
+  </div>
+  <div class="dev-sec"><h3>Ride prices</h3><div class="dev-sub">One price per ride. A new price applies from the moment you save it; past sales keep the price they were sold at.</div>
+    <table class="park-tbl"><tr><th>Ride</th><th class="n">Price now</th><th class="n">New price</th></tr>
+    ${rides.map(x=>`<tr class="${x.active?'':'park-off'}"><td>${esc(x.name)}${x.active?'':' (hidden on tills)'}</td>
+      <td class="n">${current[x.id]?nairaFull(current[x.id].price):'Not set'}</td>
+      <td><div class="park-price"><input class="form-input" id="pp-${esc(x.id)}" inputmode="numeric" placeholder="₦">
+        <button class="btn-primary" onclick="parkSetPrice('${esc(x.id)}')">Save</button>
+        <button class="btn-ghost" onclick="parkToggleRide('${esc(x.id)}',${!x.active})">${x.active?'Hide':'Show'}</button></div></td></tr>`).join('')}
+    </table>
+    <div class="park-add"><input class="form-input" id="pa-name" placeholder="New ride name" style="max-width:240px">
+      <input class="form-input" id="pa-price" inputmode="numeric" placeholder="Price ₦" style="max-width:130px">
+      <button class="btn-ghost" onclick="parkAddRide()"><i class="ph-light ph-plus"></i> Add ride</button></div>
+  </div>`;
+  body.innerHTML=h;
+}
+const parkNum=v=>Number(String(v||'').replace(/[^0-9]/g,''));
+async function parkSetPrice(id){
+  const n=parkNum(document.getElementById('pp-'+id)?.value);
+  if(!n){showToast('Type the new price first.','warn');return;}
+  const ride=parkState.rides.find(r=>r.id===id);
+  if(!confirm(`Set ${ride?.name||id} to ${nairaFull(n)} from now on?`))return;
+  const{error}=await sb.rpc('park_set_price',{p_ride:id,p_price:n});
+  if(error){showToast('Error: '+error.message,'err');return;}
+  showToast(`${ride?.name||id}: ${nairaFull(n)}. Tills update when they next have internet.`,'ok');
+  loadParkPage();
+}
+async function parkToggleRide(id,active){
+  const{error}=await sb.from('park_rides').update({active}).eq('id',id);
+  if(error){showToast('Error: '+error.message,'err');return;}
+  loadParkPage();
+}
+async function parkSetFinal(on){
+  if(on&&!confirm('Make these prices final? Tickets will stop printing SAMPLE and be valid for rides.'))return;
+  const{error}=await sb.rpc('park_set_prices_final',{p_final:on});
+  if(error){showToast('Error: '+error.message,'err');return;}
+  loadParkPage();
+}
+async function parkAddRide(){
+  const name=document.getElementById('pa-name').value.trim();
+  const price=parkNum(document.getElementById('pa-price').value);
+  if(!name||!price){showToast('Type the ride name and its price.','warn');return;}
+  const id=name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+  if(!id||parkState.rides.some(r=>r.id===id)){showToast('That ride already exists.','warn');return;}
+  const sort=Math.max(0,...parkState.rides.map(r=>r.sort))+1;
+  const ins=await sb.from('park_rides').insert({id,name,sort});
+  if(ins.error){showToast('Error: '+ins.error.message,'err');return;}
+  const pr=await sb.rpc('park_set_price',{p_ride:id,p_price:price});
+  if(pr.error){showToast('Error: '+pr.error.message,'err');return;}
+  showToast(name+' added.','ok');
+  loadParkPage();
+}
+
 async function loadDevicesPage(){
   const body=document.getElementById('devBody');
   if(!devList.length&&!devError)body.innerHTML='<p style="color:var(--muted);font-size:14px">Loading...</p>';

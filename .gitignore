@@ -1,2 +1,9 @@
 .vercel
 create_md_account.sql
+
+# Built till installer (rebuild with npx tauri build)
+till/Oakland-Till-Setup.exe
+
+# Till update site, built by till/app/scripts/release.ps1
+till/releases/
+create_gm_account.sql
