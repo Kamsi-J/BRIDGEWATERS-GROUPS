@@ -1,0 +1,55 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Oakland Till",
+  "version": "0.3.0",
+  "identifier": "ng.bridgewaters.oakland.till",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:5180",
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Oakland till",
+        "width": 1366,
+        "height": 768,
+        "fullscreen": true,
+        "resizable": false,
+        "decorations": false,
+        "maximizable": false,
+        "minimizable": false,
+        "closable": false,
+        "skipTaskbar": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IERFNjc1ODk1QTY3RkYxQzAKUldUQThYK21sVmhuM3FFZ2xDbmVneWVXNlVZSEU1V3ZoR3Z2N0ZlemszbTdVRUI2b3pGQVF5YjgK",
+      "endpoints": [
+        "https://oakland-till-updates.pages.dev/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}
