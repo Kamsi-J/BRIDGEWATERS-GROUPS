@@ -1,0 +1,10 @@
+node_modules
+dist
+*.local
+
+# Tauri
+src-tauri/target
+src-tauri/gen
+
+# Made by scripts/make-logo.py to eyeball the logo
+scripts/logo-preview.png

@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oakland printer spike</title>
+<style>
+  :root {
+    --bg: #f6f6f4; --panel: #ffffff; --ink: #1c1c1a; --muted: #6b6b66; --line: #e2e2dc;
+    --accent: #1d5fd1; --ok: #1f7a3d; --warn: #9a6200; --bad: #b3261e; --code: #f0f0ec;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #151514; --panel: #1f1f1d; --ink: #ecece8; --muted: #9c9c95; --line: #33332f;
+            --accent: #7aa7ff; --ok: #5fcf85; --warn: #e7b04a; --bad: #ff7b72; --code: #2a2a27; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, "Segoe UI", sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 0 0 8px; display: flex; align-items: center; gap: 10px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 14px; }
+  .num { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+         background: var(--code); font-size: 13px; font-weight: 600; }
+  .badge { margin-left: auto; font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 99px; background: var(--code); color: var(--muted); }
+  .badge.ok { color: var(--ok); } .badge.warn { color: var(--warn); } .badge.bad { color: var(--bad); }
+  p { margin: 6px 0; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  button { font: inherit; padding: 7px 14px; border-radius: 7px; border: 1px solid var(--line);
+           background: var(--panel); color: var(--ink); cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.picked { outline: 2px solid var(--accent); }
+  label { font-size: 13px; color: var(--muted); display: flex; flex-direction: column; gap: 3px; }
+  input, select { font: inherit; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+  input[type=checkbox] { width: auto; }
+  code, pre { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; }
+  pre { background: var(--code); border-radius: 7px; padding: 10px; margin: 8px 0 0; white-space: pre-wrap; word-break: break-all; max-height: 260px; overflow: auto; }
+  table { border-collapse: collapse; width: 100%; margin-top: 8px; font-size: 14px; }
+  td, th { border-bottom: 1px solid var(--line); padding: 5px 6px; text-align: left; vertical-align: top; }
+  .hidden { display: none; }
+  .alert { border-left: 3px solid var(--bad); padding: 8px 12px; background: var(--code); border-radius: 4px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
+  .verdict { font-size: 16px; font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Oakland printer spike</h1>
+  <p class="sub">Run this on the till laptop, in Chrome or Edge, with the ticket printer plugged in. Work top to bottom. When you finish, copy the report at the end.</p>
+
+  <div id="noSerial" class="alert hidden">
+    This browser can't open serial ports. Open this page in Chrome or Edge on the Windows laptop.
+    If it was opened from a file and still fails, serve it locally instead (see README.md in this folder).
+  </div>
+
+  <!-- 1 -->
+  <section>
+    <h2><span class="num">1</span> Does the printer show up as a COM port? <span id="b1" class="badge">not run</span></h2>
+    <p>Open <b>Device Manager</b> and look under <b>Ports (COM &amp; LPT)</b> for the printer (for example "USB Serial Device (COM3)"). Then pick it in Chrome:</p>
+    <div class="row">
+      <label>Baud rate
+        <select id="baud">
+          <option>9600</option><option>19200</option><option>38400</option><option>57600</option><option selected>115200</option>
+        </select>
+      </label>
+      <button id="connect" class="primary">Choose port and connect</button>
+      <button id="disconnect" disabled>Disconnect</button>
+    </div>
+    <p id="portInfo" class="sub" style="margin-top:8px"></p>
+    <div class="row">
+      <span>In Device Manager it showed as:</span>
+      <button data-q="com" data-v="yes">A COM port</button>
+      <button data-q="com" data-v="no">No COM port</button>
+    </div>
+    <p class="sub">USB adapters usually ignore the baud rate. If check 2 prints garbage, reconnect at another rate before deciding.</p>
+  </section>
+
+  <!-- 2 -->
+  <section>
+    <h2><span class="num">2</span> Does it accept ESC/POS? <span id="b2" class="badge">not run</span></h2>
+    <p>Sends: initialise, three lines of text, feed, cut. Standard ESC/POS printers print it cleanly.</p>
+    <div class="row">
+      <button id="testPrint" disabled>Send test print</button>
+      <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="doCut" checked> include cut command</label>
+    </div>
+    <div class="row">
+      <span>What came out?</span>
+      <button data-q="escpos" data-v="clean">Clean text</button>
+      <button data-q="escpos" data-v="garbage">Garbage or symbols</button>
+      <button data-q="escpos" data-v="nothing">Nothing</button>
+    </div>
+  </section>
+
+  <!-- 3 -->
+  <section>
+    <h2><span class="num">3</span> Does it answer DLE EOT status? <span id="b3" class="badge">not run</span></h2>
+    <p>Asks the printer for its real-time status four ways and waits for a reply byte to each. Try it once normally, then again with the cover open or the paper out, to see whether the bits change.</p>
+    <div class="row"><button id="status" disabled>Ask for status</button></div>
+    <table id="statusTable" class="hidden">
+      <thead><tr><th>Query</th><th>Reply</th><th>What it says</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <!-- 4 -->
+  <section>
+    <h2><span class="num">4</span> Can we reproduce the current ticket? <span id="b4" class="badge">not run</span></h2>
+    <p>Print a sample ticket and hold it next to one from the current system. Adjust and reprint until width, font and cut match.</p>
+    <div class="grid">
+      <label>Paper width
+        <select id="width"><option value="32">58 mm (32 chars)</option><option value="48" selected>80 mm (48 chars)</option></select>
+      </label>
+      <label>Ride <input id="ride" value="ROLLER COASTER"></label>
+      <label>Ticket type
+        <select id="ttype"><option>ADULT</option><option>CHILD</option></select>
+      </label>
+      <label>Price (NGN) <input id="price" type="number" value="2000"></label>
+      <label>Ride name size
+        <select id="size"><option value="0">Normal</option><option value="16">Double width</option><option value="1">Double height</option><option value="17" selected>Double both</option></select>
+      </label>
+      <label>Serial <input id="serial" value="T1-000123"></label>
+    </div>
+    <div class="row">
+      <button id="ticket" disabled>Print sample ticket</button>
+    </div>
+    <div class="row">
+      <span>Compared with the current ticket:</span>
+      <button data-q="layout" data-v="match">Matches</button>
+      <button data-q="layout" data-v="close">Close, needs tweaks</button>
+      <button data-q="layout" data-v="no">Can't match</button>
+    </div>
+    <label style="margin-top:10px">Notes (logo, wording, anything different)
+      <input id="layoutNotes" placeholder="e.g. current ticket has the park logo at the top">
+    </label>
+  </section>
+
+  <!-- Report -->
+  <section>
+    <h2>Result</h2>
+    <p id="verdict" class="verdict">Finish the checks above.</p>
+    <p id="verdictNext" class="sub"></p>
+    <div class="row">
+      <button id="copy" class="primary">Copy report</button>
+      <button id="sniff" disabled>Listen for incoming bytes</button>
+    </div>
+    <p class="sub">"Listen" logs anything the printer sends unprompted. If the printer turns out to use its own commands (not ESC/POS), that's the start of capturing them.</p>
+    <pre id="log"></pre>
+  </section>
+</main>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const enc = new TextEncoder();
+  const ESC = 0x1b, GS = 0x1d, DLE = 0x10, EOT = 0x04, LF = 0x0a;
+
+  let port = null, reader = null, rxBuf = [], sniffing = false;
+  const answers = { com: null, escpos: null, layout: null };
+  let statusResult = null; // 'yes' | 'no'
+  let portLabel = '';
+
+  // ---------- logging ----------
+  const hex = bytes => Array.from(bytes, b => b.toString(16).padStart(2, '0')).join(' ');
+  function log(msg) {
+    const t = new Date().toLocaleTimeString();
+    $('log').textContent += `[${t}] ${msg}\n`;
+    $('log').scrollTop = $('log').scrollHeight;
+  }
+
+  // ---------- serial ----------
+  if (!('serial' in navigator)) {
+    $('noSerial').classList.remove('hidden');
+    $('connect').disabled = true;
+  }
+
+  async function readLoop() {
+    while (port && port.readable) {
+      reader = port.readable.getReader();
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (value && value.length) {
+            rxBuf.push(...value);
+            if (sniffing) log(`RX ${hex(value)}`);
+          }
+        }
+      } catch (e) {
+        log(`Read stopped: ${e.message}`);
+      } finally {
+        reader.releaseLock();
+        reader = null;
+      }
+      if (!port) break;
+    }
+  }
+
+  // Writes go through one queue so two quick clicks can't fight over the port.
+  let writeChain = Promise.resolve();
+  function send(bytes, label) {
+    const job = writeChain.then(async () => {
+      if (!port || !port.writable) throw new Error('not connected');
+      const w = port.writable.getWriter();
+      try { await w.write(bytes); } finally { w.releaseLock(); }
+      log(`TX ${label ? label + ': ' : ''}${bytes.length > 48 ? bytes.length + ' bytes' : hex(bytes)}`);
+    });
+    writeChain = job.catch(e => log(`Write failed: ${e.message}`));
+    return job;
+  }
+
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  async function query(bytes, waitMs = 600) {
+    rxBuf = [];
+    await send(bytes);
+    const end = Date.now() + waitMs;
+    while (Date.now() < end && rxBuf.length === 0) await sleep(20);
+    await sleep(60); // let any trailing bytes arrive
+    return rxBuf.slice();
+  }
+
+  function setConnected(on) {
+    ['testPrint', 'status', 'ticket', 'sniff', 'disconnect'].forEach(id => $(id).disabled = !on);
+    $('connect').disabled = on || !('serial' in navigator);
+  }
+
+  $('connect').onclick = async () => {
+    try {
+      const p = await navigator.serial.requestPort();
+      await p.open({ baudRate: Number($('baud').value) });
+      port = p;
+      const info = p.getInfo();
+      portLabel = info.usbVendorId
+        ? `USB vendor 0x${info.usbVendorId.toString(16).padStart(4, '0')}, product 0x${(info.usbProductId || 0).toString(16).padStart(4, '0')}`
+        : 'no USB ids reported (real serial port or generic driver)';
+      $('portInfo').textContent = `Connected at ${$('baud').value} baud — ${portLabel}.`;
+      log(`Connected: ${portLabel}, ${$('baud').value} baud`);
+      setConnected(true);
+      readLoop();
+      if (!answers.com) pick('com', 'yes');
+    } catch (e) {
+      log(`Connect failed: ${e.message}`);
+      $('portInfo').textContent = e.name === 'NotFoundError'
+        ? 'No port chosen. If the printer was not in the list, it does not expose a serial port.'
+        : `Could not open the port: ${e.message}`;
+    }
+  };
+
+  $('disconnect').onclick = async () => {
+    const p = port; port = null;
+    try { if (reader) await reader.cancel(); await p.close(); } catch (e) { log(`Close: ${e.message}`); }
+    setConnected(false);
+    $('portInfo').textContent = 'Disconnected.';
+    log('Disconnected');
+  };
+
+  // ---------- ESC/POS building ----------
+  const bytes = (...parts) => {
+    const out = [];
+    for (const p of parts) {
+      if (typeof p === 'string') out.push(...enc.encode(p.replace(/[^\x20-\x7e\n]/g, '?')));
+      else if (Array.isArray(p)) out.push(...p);
+      else out.push(p);
+    }
+    return new Uint8Array(out);
+  };
+  const INIT = [ESC, 0x40];
+  const align = n => [ESC, 0x61, n];          // 0 left, 1 centre, 2 right
+  const bold = on => [ESC, 0x45, on ? 1 : 0];
+  const size = n => [GS, 0x21, n];
+  const feed = n => [ESC, 0x64, n];
+  const cut = () => $('doCut').checked ? [GS, 0x56, 0x42, 0x00] : []; // feed and partial cut
+
+  $('testPrint').onclick = async () => {
+    await send(bytes(INIT, align(1), bold(true), 'OAKLAND SPIKE TEST\n', bold(false),
+      'ESC/POS line two\n', '0123456789 abc ABC\n', feed(4), cut()), 'test print');
+  };
+
+  $('ticket').onclick = async () => {
+    const w = Number($('width').value);
+    const line = '-'.repeat(w) + '\n';
+    const price = Number($('price').value || 0).toLocaleString('en-NG');
+    const now = new Date();
+    const stamp = now.toLocaleDateString('en-GB') + ' ' + now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    const sizeN = Number($('size').value);
+    await send(bytes(INIT,
+      align(1), bold(true), 'OAKLAND AMUSEMENT PARK\n', bold(false), line,
+      size(sizeN), bold(true), $('ride').value.toUpperCase() + '\n', bold(false), size(0),
+      $('ttype').value + '  -  NGN ' + price + '\n', line,
+      align(0), 'No. ' + $('serial').value + '\n', stamp + '   Till 1\n',
+      align(1), 'One ride. Not refundable.\n', feed(4), cut()), 'sample ticket');
+  };
+
+  // ---------- DLE EOT ----------
+  const bit = (b, n) => (b >> n) & 1;
+  const decoders = {
+    1: b => [bit(b, 3) ? 'printer OFFLINE' : 'online', bit(b, 5) ? 'waiting for recovery' : null].filter(Boolean).join(', '),
+    2: b => [bit(b, 2) ? 'COVER OPEN' : 'cover closed', bit(b, 3) ? 'feed button pressed' : null,
+             bit(b, 5) ? 'STOPPED: PAPER END' : null, bit(b, 6) ? 'ERROR' : 'no error'].filter(Boolean).join(', '),
+    3: b => [bit(b, 3) ? 'CUTTER ERROR' : 'cutter ok', bit(b, 5) ? 'UNRECOVERABLE ERROR' : null,
+             bit(b, 6) ? 'auto-recoverable error' : null].filter(Boolean).join(', '),
+    4: b => [(bit(b, 2) || bit(b, 3)) ? 'PAPER NEAR END' : 'paper level ok',
+             (bit(b, 5) || bit(b, 6)) ? 'PAPER OUT' : 'paper present'].join(', '),
+  };
+  const names = { 1: 'n=1 printer', 2: 'n=2 offline cause', 3: 'n=3 error cause', 4: 'n=4 paper sensor' };
+
+  $('status').onclick = async () => {
+    $('status').disabled = true;
+    try { await runStatus(); } catch (e) { log(`Status check failed: ${e.message}`); }
+    finally { $('status').disabled = !port; }
+  };
+
+  async function runStatus() {
+    const tbody = $('statusTable').querySelector('tbody');
+    tbody.innerHTML = '';
+    $('statusTable').classList.remove('hidden');
+    let answered = 0;
+    const rows = [];
+    for (const n of [1, 2, 3, 4]) {
+      const reply = await query(new Uint8Array([DLE, EOT, n]));
+      const b = reply[reply.length - 1];
+      const ok = reply.length > 0;
+      if (ok) answered++;
+      const meaning = ok ? decoders[n](b) : 'no reply';
+      rows.push(`${names[n]}: ${ok ? hex(reply) + ' (' + b.toString(2).padStart(8, '0') + ') ' + meaning : 'no reply'}`);
+      tbody.insertAdjacentHTML('beforeend',
+        `<tr><td>${names[n]}</td><td><code>${ok ? hex(reply) : '—'}</code></td><td>${meaning}</td></tr>`);
+    }
+    statusResult = answered > 0 ? 'yes' : 'no';
+    log(`DLE EOT: ${answered}/4 answered\n  ` + rows.join('\n  '));
+    refresh();
+  }
+
+  $('sniff').onclick = () => {
+    sniffing = !sniffing;
+    $('sniff').textContent = sniffing ? 'Stop listening' : 'Listen for incoming bytes';
+    log(sniffing ? 'Listening for incoming bytes…' : 'Stopped listening');
+  };
+
+  // ---------- answers & verdict ----------
+  function pick(q, v) {
+    answers[q] = v;
+    document.querySelectorAll(`[data-q="${q}"]`).forEach(b => b.classList.toggle('picked', b.dataset.v === v));
+    refresh();
+  }
+  document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => pick(b.dataset.q, b.dataset.v));
+
+  function badge(id, text, cls) { const el = $(id); el.textContent = text; el.className = 'badge ' + (cls || ''); }
+
+  function verdict() {
+    if (answers.com === 'no') return ['Stop and re-scope.',
+      'No COM port: the browser approach cannot reach this printer. Next step is a native bridge (Tauri or a small local service) or another route.'];
+    if (!answers.com || !answers.escpos) return ['Finish the checks above.', ''];
+    if (answers.escpos !== 'clean') return ['COM port, but not standard ESC/POS: add 1–2 weeks.',
+      answers.escpos === 'nothing'
+        ? 'Nothing printed. First retry at other baud rates. If still silent, capture what the current software sends (use Listen, or a serial monitor) and rebuild its commands.'
+        : 'Garbage means a different command set (or wrong baud rate — retry others first). Capture what the current software sends for a known ticket and rebuild its commands behind write().'];
+    if (statusResult === null) return ['Run check 3 to finish.', ''];
+    if (statusResult === 'yes') return ['Baseline holds: COM port, ESC/POS, status works.',
+      'The build is application work. Pre-flight fault detection (paper, cover, cutter) is available.'];
+    return ['COM port and ESC/POS, but no status reply.',
+      'No schedule change. Recovery leans on operator confirmation and printed serials instead of status checks.'];
+  }
+
+  function refresh() {
+    badge('b1', answers.com === 'yes' ? 'COM port' : answers.com === 'no' ? 'no COM port' : 'not run',
+      answers.com === 'yes' ? 'ok' : answers.com === 'no' ? 'bad' : '');
+    badge('b2', { clean: 'ESC/POS ok', garbage: 'garbage', nothing: 'nothing printed' }[answers.escpos] || 'not run',
+      { clean: 'ok', garbage: 'bad', nothing: 'bad' }[answers.escpos]);
+    badge('b3', statusResult === 'yes' ? 'answers' : statusResult === 'no' ? 'no reply' : 'not run',
+      statusResult === 'yes' ? 'ok' : statusResult === 'no' ? 'warn' : '');
+    badge('b4', { match: 'matches', close: 'needs tweaks', no: "can't match" }[answers.layout] || 'not run',
+      { match: 'ok', close: 'warn', no: 'bad' }[answers.layout]);
+    const [v, next] = verdict();
+    $('verdict').textContent = v;
+    $('verdictNext').textContent = next;
+  }
+
+  $('copy').onclick = async () => {
+    const [v, next] = verdict();
+    const report = [
+      'OAKLAND PRINTER SPIKE — ' + new Date().toLocaleString('en-GB'),
+      'Port: ' + (portLabel || 'not connected') + ', baud ' + $('baud').value,
+      '1 COM port: ' + (answers.com || 'not run'),
+      '2 ESC/POS: ' + (answers.escpos || 'not run'),
+      '3 DLE EOT status: ' + (statusResult || 'not run'),
+      '4 Ticket layout: ' + (answers.layout || 'not run') + ($('layoutNotes').value ? ' — ' + $('layoutNotes').value : ''),
+      'Paper width: ' + $('width').selectedOptions[0].text,
+      'VERDICT: ' + v + (next ? ' ' + next : ''),
+      '', '--- log ---', $('log').textContent,
+    ].join('\n');
+    try { await navigator.clipboard.writeText(report); $('copy').textContent = 'Copied'; }
+    catch { log('Clipboard blocked — select the log and copy it by hand.'); }
+    setTimeout(() => $('copy').textContent = 'Copy report', 1500);
+  };
+
+  refresh();
+})();
+</script>
+</body>
+</html>

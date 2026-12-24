@@ -1,0 +1,253 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { db, getTillId, pricesAreFinal, requestPersistentStorage, seedIfEmpty } from '../db/db';
+import { activeRides, createSale, currentPrices, ticketsFor } from '../db/sales';
+import { naira } from '../domain/catalog';
+import { onCatalogChange, syncOnce } from '../sync/sync';
+import { supabaseRemote } from '../sync/supabase';
+import { SyncPill } from './SyncPill';
+import type { OrderQuantities, Price, Ride, Tender } from '../domain/types';
+import { recoverOnStartup } from '../print/runner';
+import { printer, usingSimulator } from '../printer';
+import { PayModal } from './PayModal';
+import { PrintModal } from './PrintModal';
+import { ProblemModal } from './ProblemModal';
+import { SimulatorPanel } from './SimulatorPanel';
+import { Brand } from './Brand';
+import { SupervisorExit } from './SupervisorExit';
+import { lockDown } from '../kiosk';
+import { UpdateModal } from './UpdateModal';
+import { APP_VERSION, CHECK_EVERY_MS, checkForUpdate } from '../updates';
+
+// Ride stripes: the park's maroon and gold first, then warm tones that sit with them, so operators can still find rides at a glance.
+const RIDE_COLOURS = ['#7d1416', '#b99a5b', '#a8504a', '#6f5a43', '#c98a5e', '#8e6a72', '#5f6f5c', '#9a7f4e'];
+
+interface LastSale { id: string; count: number; first: string; last: string }
+
+type Modal =
+  | { kind: 'none' }
+  | { kind: 'pay' }
+  | { kind: 'print'; saleId: string; autoStart: boolean }
+  | { kind: 'problem'; saleId: string }
+  | { kind: 'exit' }
+  | { kind: 'update'; version: string };
+
+export function App() {
+  const [ready, setReady] = useState(false);
+  const [tillId, setTillId] = useState('T1');
+  const [rides, setRides] = useState<Ride[]>([]);
+  const [prices, setPrices] = useState<Map<string, Price>>(new Map());
+  const [qty, setQty] = useState<OrderQuantities>({});
+  const [modal, setModal] = useState<Modal>({ kind: 'none' });
+  const [paying, setPaying] = useState(false);
+  const [payError, setPayError] = useState<string | null>(null);
+  const [lastSale, setLastSale] = useState<LastSale | null>(null);
+  const [attention, setAttention] = useState<string[]>([]);
+  const [pricesFinal, setPricesFinal] = useState(false);
+  const [updateReady, setUpdateReady] = useState<string | null>(null);
+
+  const refreshCounts = useCallback(async () => {
+    const open = await db.sales.where('printStatus').equals('needs_attention').sortBy('createdAtDevice');
+    setAttention(open.map((s) => s.id));
+  }, []);
+
+  useEffect(() => {
+    (async () => {
+      await seedIfEmpty();
+      void requestPersistentStorage();
+      lockDown();
+      await printer.open();
+      const [r, p, t, f] = await Promise.all([activeRides(), currentPrices(), getTillId(), pricesAreFinal()]);
+      setRides(r); setPrices(p); setTillId(t); setPricesFinal(f);
+      const unfinished = await recoverOnStartup(printer);
+      await refreshCounts();
+      setReady(true);
+      if (unfinished.length) setModal({ kind: 'print', saleId: unfinished[0], autoStart: false });
+    })();
+  }, [refreshCounts]);
+
+  const lines = useMemo(() => {
+    const out: { key: string; ride: Ride; qty: number; unit: number }[] = [];
+    for (const ride of rides) {
+      const n = qty[ride.id] ?? 0;
+      const p = prices.get(ride.id);
+      if (n > 0 && p) out.push({ key: ride.id, ride, qty: n, unit: p.price });
+    }
+    return out;
+  }, [rides, prices, qty]);
+  const total = lines.reduce((s, l) => s + l.qty * l.unit, 0);
+  const ticketCount = lines.reduce((s, l) => s + l.qty, 0);
+
+  const bump = (key: string, d: number) =>
+    setQty((q) => ({ ...q, [key]: Math.max(0, Math.min(99, (q[key] ?? 0) + d)) }));
+
+  const pay = async (tender: Tender, cashTendered: number | null) => {
+    setPaying(true); setPayError(null);
+    try {
+      // Saved to disk first. Only then does anything print.
+      const { sale, tickets } = await createSale({ quantities: qty, tender, cashTendered });
+      setQty({});
+      setLastSale({ id: sale.id, count: tickets.length, first: tickets[0].serialNo, last: tickets[tickets.length - 1].serialNo });
+      setModal({ kind: 'print', saleId: sale.id, autoStart: true });
+    } catch (e) {
+      setPayError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setPaying(false);
+    }
+  };
+
+  const closePrint = async () => {
+    setModal({ kind: 'none' });
+    await refreshCounts();
+    void sync();
+  };
+
+  const openProblem = async (saleId: string) => setModal({ kind: 'problem', saleId });
+
+  // Upload to the office: at start, every 30 s, and when the internet comes back. Never blocks selling.
+  const sync = useCallback(async () => {
+    const t = await getTillId();
+    setTillId(t);
+    await syncOnce(supabaseRemote, { tillId: t, label: `Oakland till ${t.replace(/^T/, '')}`, online: navigator.onLine });
+  }, []);
+  useEffect(() => {
+    if (!ready) return;
+    void sync();
+    const timer = window.setInterval(sync, 30_000);
+    window.addEventListener('online', sync);
+    return () => { window.clearInterval(timer); window.removeEventListener('online', sync); };
+  }, [ready, sync]);
+  // New prices from the portal show straight away; an order already being built keeps its quantities.
+  useEffect(() => onCatalogChange(async () => {
+    const [r, p, f] = await Promise.all([activeRides(), currentPrices(), pricesAreFinal()]);
+    setRides(r); setPrices(p); setPricesFinal(f);
+  }), []);
+
+  // Supervisor exit: hold "Till 1" for 3 seconds, or Ctrl+Shift+Q.
+  const holdTimer = useRef<number | undefined>(undefined);
+  const startHold = () => { holdTimer.current = window.setTimeout(() => setModal({ kind: 'exit' }), 3000); };
+  const endHold = () => window.clearTimeout(holdTimer.current);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'q') setModal({ kind: 'exit' });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // Updates: look at startup and every 2 hours. Offer one only when the till is idle: no order being
+  // built, no dialog open, no order left unfinished. Otherwise wait until it is.
+  useEffect(() => {
+    if (!ready) return;
+    const look = async () => setUpdateReady(await checkForUpdate());
+    void look();
+    const t = window.setInterval(look, CHECK_EVERY_MS);
+    return () => window.clearInterval(t);
+  }, [ready]);
+  const idle = modal.kind === 'none' && ticketCount === 0 && attention.length === 0;
+  useEffect(() => {
+    if (updateReady && idle) setModal({ kind: 'update', version: updateReady });
+  }, [updateReady, idle]);
+
+  const showLast = async (saleId: string) => {
+    const ts = await ticketsFor(saleId);
+    if (ts.length) setLastSale({ id: saleId, count: ts.length, first: ts[0].serialNo, last: ts[ts.length - 1].serialNo });
+  };
+
+  if (!ready) return <div className="app"><div className="topbar"><Brand /></div></div>;
+
+  return (
+    <div className="app">
+      <div className="topbar">
+        <Brand />
+        <span className="till" onPointerDown={startHold} onPointerUp={endHold} onPointerLeave={endHold}>Till {tillId.replace(/^T/, '')}<span className="ver">v{APP_VERSION}</span></span>
+        <span className="spacer" />
+        {!pricesFinal && <span className="pill warn" title="Tickets print SAMPLE until Admin or MD marks the prices final in the portal">Sample prices</span>}
+        {attention.length > 0 && (
+          <button className="pill warn" style={{ border: 0 }}
+            onClick={() => setModal({ kind: 'print', saleId: attention[0], autoStart: false })}>
+            {attention.length} order{attention.length === 1 ? '' : 's'} not finished printing
+          </button>
+        )}
+        <SyncPill onOpen={() => void sync()} />
+        <span className="pill">{usingSimulator ? 'Printer: simulator' : `Printer: ${printer.name}`}</span>
+      </div>
+
+      <div className="main">
+        <div className="rides">
+          {rides.map((ride, i) => (
+            <div key={ride.id} className="ride" style={{ ['--c' as string]: RIDE_COLOURS[i % RIDE_COLOURS.length] }}>
+              <h2>{ride.name}</h2>
+              {(() => {
+                const p = prices.get(ride.id);
+                if (!p) return <div className="row"><div className="label">No price set</div></div>;
+                const n = qty[ride.id] ?? 0;
+                return (
+                  <div className="row">
+                    <div className="price">{naira(p.price)}</div>
+                    <div className="stepper">
+                      <button className="minus" aria-label={`One less ${ride.name}`} disabled={n === 0} onClick={() => bump(ride.id, -1)}>−</button>
+                      <div className={'qty' + (n ? ' has' : '')} aria-live="polite">{n}</div>
+                      <button className="plus" aria-label={`One more ${ride.name}`} onClick={() => bump(ride.id, 1)}>+</button>
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+          ))}
+        </div>
+
+        <div className="order">
+          <header><span className="title">Order</span><span className="count">{ticketCount} ticket{ticketCount === 1 ? '' : 's'}</span></header>
+          <div className="lines">
+            {lines.length === 0 && <div className="empty">Tap + on a ride to start an order</div>}
+            {lines.map((l) => (
+              <div key={l.key} className="line">
+                <div>
+                  <div className="what">{l.qty} × {l.ride.name}</div>
+                  <div className="sub">{naira(l.unit)} each</div>
+                </div>
+                <div className="amt">{naira(l.qty * l.unit)}</div>
+                <button className="x" aria-label={`Remove ${l.ride.name}`} onClick={() => setQty((q) => ({ ...q, [l.key]: 0 }))}>×</button>
+              </div>
+            ))}
+          </div>
+          <div className="total"><span>Total</span><span className="big">{naira(total)}</span></div>
+          <div className="actions">
+            <button disabled={!ticketCount} onClick={() => setQty({})}>Clear</button>
+            <button className="primary" disabled={!ticketCount} onClick={() => { setPayError(null); setModal({ kind: 'pay' }); }}>
+              Pay {ticketCount ? naira(total) : ''}
+            </button>
+          </div>
+          {lastSale && modal.kind === 'none' && (
+            <div className="last" role="status">
+              <span className="tick" aria-hidden="true">✓</span>
+              <span>
+                <strong>{lastSale.count} ticket{lastSale.count === 1 ? '' : 's'} printed</strong>
+                <span className="nos">No. {lastSale.first}{lastSale.count > 1 ? `–${lastSale.last}` : ''}</span>
+              </span>
+              <button onClick={() => openProblem(lastSale.id)}>Tickets didn't come out?</button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {modal.kind === 'pay' && (
+        <PayModal total={total} ticketCount={ticketCount} busy={paying} error={payError}
+          onCancel={() => setModal({ kind: 'none' })} onConfirm={pay} />
+      )}
+      {modal.kind === 'print' && (
+        <PrintModal key={modal.saleId + String(modal.autoStart)} saleId={modal.saleId} autoStart={modal.autoStart}
+          onClose={async () => { const id = modal.saleId; await closePrint(); await showLast(id); }} />
+      )}
+      {modal.kind === 'problem' && (
+        <ProblemModal saleId={modal.saleId} onCancel={() => setModal({ kind: 'none' })}
+          onReprint={() => setModal({ kind: 'print', saleId: modal.saleId, autoStart: true })} />
+      )}
+      {modal.kind === 'update' && (
+        <UpdateModal version={modal.version} onLater={() => { setUpdateReady(null); setModal({ kind: 'none' }); }} />
+      )}
+      {modal.kind === 'exit' && <SupervisorExit onCancel={() => setModal({ kind: 'none' })} onConnected={() => void sync()} />}
+      {usingSimulator && <SimulatorPanel />}
+    </div>
+  );
+}
