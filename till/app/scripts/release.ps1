@@ -1,22 +1,20 @@
 <#
-  Build a new till version, sign it, and (with -Deploy) publish it so every till updates itself.
+  Build and sign a till installer on this laptop, for installing by hand.
+
+  Updates no longer go out from here: pushing a change under till/app to master runs
+  .github/workflows/till-release.yml, which builds, signs and publishes to the GitHub release
+  "till-latest", where every till picks it up. Use this script only when you need an installer
+  without GitHub (for example a till with no internet).
 
   From till\app:
-    .\scripts\release.ps1 -Version 0.2.1 -Notes "Fix the receipt date"            # build only
-    .\scripts\release.ps1 -Version 0.2.1 -Notes "Fix the receipt date" -Deploy    # build and publish
+    .\scripts\release.ps1 -Version 0.3.1
 
-  Needs:
-    - The signing key at $HOME\.tauri\oakland-till.key (made 24 Dec 2026). BACK IT UP: without it,
-      installed tills will refuse every future update and must be reinstalled by hand.
-    - For -Deploy: a Cloudflare login, once, with `npx wrangler@4 login`.
-
-  The version must be higher than the one on the tills, or they ignore it.
+  Needs the signing key at $HOME\.tauri\oakland-till.key (made 24 Dec 2026). BACK IT UP: without
+  it, installed tills will refuse every future update and must be reinstalled by hand.
 #>
 param(
   [Parameter(Mandatory)] [string] $Version,
-  [string] $Notes = "",
-  [switch] $Deploy,
-  # Re-use an installer already built for -Version (e.g. after a failed deploy): skip bump and build.
+  # Re-use an installer already built for -Version: skip bump and build, just sign again.
   [switch] $NoBuild
 )
 # Not 'Stop': npx and cargo write progress to stderr, which Windows PowerShell would treat as a
@@ -24,10 +22,12 @@ param(
 $ErrorActionPreference = 'Continue'
 $app = Split-Path $PSScriptRoot -Parent
 $till = Split-Path $app -Parent
-$project = 'oakland-till-updates'                       # must match the endpoint in tauri.conf.json
 $keyPath = Join-Path $HOME '.tauri\oakland-till.key'
 
-if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "Version must look like 0.2.1" }
+if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "Version must look like 0.3.1" }
+# GitHub builds are 0.4.<run number>. A hand-built 0.4+ would sit above them and the till would
+# ignore every automatic update, so hand builds stay on 0.3.x.
+if ([version]$Version -ge [version]'0.4.0') { throw "Hand builds must stay below 0.4.0 (GitHub builds use 0.4.x)" }
 if (-not (Test-Path $keyPath)) { throw "Signing key not found at $keyPath" }
 
 # 1. Put the version everywhere it lives. (Text edits, written as UTF-8 without a BOM: Vite and
@@ -60,31 +60,7 @@ $exe = Get-ChildItem $bundle -Filter "*_${Version}_x64-setup.exe" | Select-Objec
 if (-not $exe) { throw "Installer for $Version not found in $bundle" }
 Push-Location $app
 try { cmd /c "npx tauri signer sign -f `"$keyPath`" -p `"`" `"$($exe.FullName)`" < NUL"; if ($LASTEXITCODE) { throw "Signing failed" } } finally { Pop-Location }
-$sig = Get-Content "$($exe.FullName).sig" -Raw
-
-# 3. The update site: the installer plus latest.json, which the tills read.
-$site = Join-Path $till 'releases\site'
-if (Test-Path $site) { Remove-Item $site -Recurse -Force }
-New-Item -ItemType Directory $site | Out-Null
-$name = "Oakland-Till-Setup-$Version.exe"
-Copy-Item $exe.FullName (Join-Path $site $name)
-$latest = [ordered]@{
-  version   = $Version
-  notes     = $Notes
-  pub_date  = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
-  platforms = [ordered]@{
-    'windows-x86_64' = [ordered]@{ signature = $sig.Trim(); url = "https://$project.pages.dev/$name" }
-  }
-}
-[IO.File]::WriteAllText((Join-Path $site 'latest.json'), ($latest | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $false))
 
 # A copy for installing by hand (first install, or a till that can't reach the internet).
 Copy-Item $exe.FullName (Join-Path $till 'Oakland-Till-Setup.exe') -Force
-Write-Host "Built $Version -> $site and till\Oakland-Till-Setup.exe"
-
-# 4. Publish.
-if ($Deploy) {
-  npx --yes wrangler@4 pages deploy $site --project-name $project --branch main --commit-dirty=true
-  if ($LASTEXITCODE) { throw "Deploy failed" }
-  Write-Host "Published. Tills pick it up at their next start, or within 2 hours."
-}
+Write-Host "Built and signed $Version -> till\Oakland-Till-Setup.exe"

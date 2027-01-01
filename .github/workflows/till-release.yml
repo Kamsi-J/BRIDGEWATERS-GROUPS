@@ -1,0 +1,138 @@
+# Builds the Oakland till and publishes it to the fixed release "till-latest".
+# Installed tills read latest.json from that release (see till/app/src-tauri/tauri.conf.json),
+# so a push to master that touches till/app/ updates every till within about 2 hours.
+name: Till release
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'till/app/**'
+      - '.github/workflows/till-release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# One release at a time; a newer push waits for the one in progress.
+concurrency:
+  group: till-release
+  cancel-in-progress: false
+
+env:
+  TAG: till-latest
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: till/app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: till/app/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: till/app/src-tauri -> target
+
+      - name: Install
+        run: npm ci
+
+      - name: Test
+        run: npm test
+
+      # The version lives in three files. Set here only, never committed, so every run is higher
+      # than the last (the tills ignore anything not newer than what they run).
+      - name: Set version
+        id: version
+        run: |
+          $version = "0.4.${{ github.run_number }}"
+          function Set-Version([string] $path, [string] $pattern, [string] $replacement) {
+            $text = [IO.File]::ReadAllText((Resolve-Path $path))
+            $new = [regex]::Replace($text, $pattern, $replacement, 'Multiline')
+            if ($new -eq $text) { throw "Version not found in $path" }
+            [IO.File]::WriteAllText((Resolve-Path $path), $new, (New-Object Text.UTF8Encoding $false))
+          }
+          Set-Version 'src-tauri/tauri.conf.json' '"version": "[^"]+"' "`"version`": `"$version`""
+          Set-Version 'package.json' '^  "version": "[^"]+"' "  `"version`": `"$version`""
+          Set-Version 'src-tauri/Cargo.toml' '^version = "[^"]+"' "version = `"$version`""
+          "version=$version" >> $env:GITHUB_OUTPUT
+          Write-Host "Building $version"
+
+      - name: Build
+        run: npx tauri build
+
+      # Signed as a separate step, like scripts/release.ps1: the key has an empty password.
+      - name: Sign
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if (-not $env:TAURI_SIGNING_PRIVATE_KEY) { throw "Secret TAURI_SIGNING_PRIVATE_KEY is not set" }
+          $version = '${{ steps.version.outputs.version }}'
+          $exe = Get-ChildItem 'src-tauri/target/release/bundle/nsis' -Filter "*_${version}_x64-setup.exe" | Select-Object -First 1
+          if (-not $exe) { throw "Installer for $version not found" }
+          $key = Join-Path $env:RUNNER_TEMP 'till.key'
+          [IO.File]::WriteAllText($key, $env:TAURI_SIGNING_PRIVATE_KEY)
+          try {
+            $env:TAURI_SIGNING_PRIVATE_KEY = $null
+            # Through cmd, as in scripts/release.ps1: passes the empty password and never waits for input.
+            cmd /c "npx tauri signer sign -f `"$key`" -p `"`" `"$($exe.FullName)`" < NUL"
+            if ($LASTEXITCODE) { throw "Signing failed" }
+          } finally { Remove-Item $key -Force }
+
+          $out = Join-Path $env:RUNNER_TEMP 'release'
+          New-Item -ItemType Directory $out | Out-Null
+          $name = "Oakland-Till-Setup-$version.exe"
+          Copy-Item $exe.FullName (Join-Path $out $name)
+          # A fixed name too, for installing by hand from a stable link.
+          Copy-Item $exe.FullName (Join-Path $out 'Oakland-Till-Setup.exe')
+          $sig = (Get-Content "$($exe.FullName).sig" -Raw).Trim()
+          $notes = (git log -1 --pretty=%s).Trim()
+          $latest = [ordered]@{
+            version   = $version
+            notes     = $notes
+            pub_date  = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+            platforms = [ordered]@{
+              'windows-x86_64' = [ordered]@{
+                signature = $sig
+                url       = "https://github.com/${{ github.repository }}/releases/download/$env:TAG/$name"
+              }
+            }
+          }
+          [IO.File]::WriteAllText((Join-Path $out 'latest.json'), ($latest | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $false))
+          Get-ChildItem $out | Format-Table Name, Length
+
+      # Installers first, latest.json last, so a till never reads a latest.json whose installer
+      # isn't there yet. Then remove older versioned installers.
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = '${{ steps.version.outputs.version }}'
+          $out = Join-Path $env:RUNNER_TEMP 'release'
+          gh release view $env:TAG *> $null
+          if ($LASTEXITCODE) {
+            gh release create $env:TAG --target $env:GITHUB_SHA --title 'Oakland till (latest)' --notes 'Installed tills update themselves from this release. To install by hand, download Oakland-Till-Setup.exe.' --latest=false
+            if ($LASTEXITCODE) { throw "Could not create the release" }
+          }
+          gh release upload $env:TAG (Join-Path $out "Oakland-Till-Setup-$version.exe") (Join-Path $out 'Oakland-Till-Setup.exe') --clobber
+          if ($LASTEXITCODE) { throw "Installer upload failed" }
+          gh release upload $env:TAG (Join-Path $out 'latest.json') --clobber
+          if ($LASTEXITCODE) { throw "latest.json upload failed" }
+          $assets = gh release view $env:TAG --json assets --jq '.assets[].name'
+          foreach ($a in $assets) {
+            if ($a -like 'Oakland-Till-Setup-*.exe' -and $a -ne "Oakland-Till-Setup-$version.exe") {
+              gh release delete-asset $env:TAG $a --yes
+            }
+          }
+          gh release edit $env:TAG --notes "Version $version. Installed tills update themselves from this release. To install by hand, download Oakland-Till-Setup.exe."
+          Write-Host "Published $version"

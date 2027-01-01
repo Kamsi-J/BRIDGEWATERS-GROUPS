@@ -66,13 +66,13 @@ Without Rust, install the app and make a sale. If the printer can't be reached, 
 
 ## Releasing an update
 
-Tills update themselves from `https://oakland-till-updates.pages.dev/latest.json` (Cloudflare Pages). They check at startup and every 2 hours, and only install when idle: no order on screen and nothing unfinished. Before installing they show a 20-second countdown with a **Not now** button.
+Push a change under `till/app/` to `master`. The GitHub Actions workflow `.github/workflows/till-release.yml` runs the tests, builds version `0.4.<run number>`, signs it and publishes it to the release [`till-latest`](https://github.com/Kamsi-J/BRIDGEWATERS-GROUPS/releases/tag/till-latest). The commit message becomes the update note. If the tests fail, nothing is published.
 
-```powershell
-.\scripts\release.ps1 -Version 0.2.1 -Notes "What changed" -Deploy
-```
+Tills read `https://github.com/Kamsi-J/BRIDGEWATERS-GROUPS/releases/download/till-latest/latest.json`. They check at startup and every 2 hours, and only install when idle: no order on screen and nothing unfinished. Before installing they show a 20-second countdown with a **Not now** button.
 
-The script bumps the version, builds, signs with `%USERPROFILE%\.tauri\oakland-till.key`, writes `till/releases/site` and publishes it with Wrangler. Run `npx wrangler@4 login` once first. Each version must be higher than the last. **Back up the signing key**: without it, installed tills refuse every future update and must be reinstalled by hand. A till still on 0.1.0 has no updater, so install 0.2.0 by hand once (`till\Oakland-Till-Setup.exe`).
+The workflow signs with the GitHub secret `TAURI_SIGNING_PRIVATE_KEY`: the contents of `%USERPROFILE%\.tauri\oakland-till.key` (empty password). **Back up that key**: without it, installed tills refuse every future update and must be reinstalled by hand. Never commit it.
+
+To install by hand (a new laptop, or a till on 0.3.0 or older, which still looks for updates on the old Cloudflare address), download `Oakland-Till-Setup.exe` from the `till-latest` release. For a till with no internet, `.\scripts\release.ps1 -Version 0.3.1` builds and signs an installer locally; hand builds stay below 0.4.0 so they never block the automatic ones.
 
 ## Connecting to the office (phase 4)
 

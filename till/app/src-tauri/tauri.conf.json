@@ -45,7 +45,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IERFNjc1ODk1QTY3RkYxQzAKUldUQThYK21sVmhuM3FFZ2xDbmVneWVXNlVZSEU1V3ZoR3Z2N0ZlemszbTdVRUI2b3pGQVF5YjgK",
       "endpoints": [
-        "https://oakland-till-updates.pages.dev/latest.json"
+        "https://github.com/Kamsi-J/BRIDGEWATERS-GROUPS/releases/download/till-latest/latest.json"
       ],
       "windows": {
         "installMode": "passive"
