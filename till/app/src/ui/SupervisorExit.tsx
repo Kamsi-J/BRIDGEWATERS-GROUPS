@@ -1,126 +1,107 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { db, getTillId } from '../db/db';
 import { quitTill } from '../kiosk';
-import { connectTill, connectedEmail, disconnectTill } from '../sync/supabase';
+import { checkSupervisor } from '../auth/auth';
+import { supabaseAuth } from '../sync/supabase';
 
 /**
- * Supervisor screen. Opened by holding "Till 1" in the top bar for 3 seconds, or Ctrl+Shift+Q.
- * Behind the PIN: connect the till to the office (portal), or close the till.
- * Placeholder PIN until supervisor sign-in arrives in phase 3.
+ * Supervisor screen. Opened by holding "Till 1" for 3 seconds, or Ctrl+Shift+Q.
+ * An Admin (or the MD) unlocks it with their portal email and password; without internet, only
+ * an Admin who has unlocked this till before. Behind it: the till number, and closing the till.
+ * Who is selling is not changed.
  */
-export const SUPERVISOR_PIN = '2580';
 
-interface Props { onCancel: () => void; onConnected: () => void }
+interface Props { onCancel: () => void; onChanged: () => void }
 
-export function SupervisorExit({ onCancel, onConnected }: Props) {
-  const [pin, setPin] = useState('');
-  const [wrong, setWrong] = useState(false);
-  const [step, setStep] = useState<'pin' | 'menu' | 'connect'>('pin');
-
-  const press = (k: string) => {
-    setWrong(false);
-    if (k === 'del') return setPin((p) => p.slice(0, -1));
-    const next = (pin + k).slice(0, 8);
-    setPin(next);
-    if (next.length === SUPERVISOR_PIN.length) {
-      if (next === SUPERVISOR_PIN) setStep('menu');
-      else { setWrong(true); setPin(''); }
-    }
-  };
+export function SupervisorExit({ onCancel, onChanged }: Props) {
+  const [step, setStep] = useState<'login' | 'menu' | 'till'>('login');
+  const [admin, setAdmin] = useState('');
 
   return (
     <div className="scrim" role="dialog" aria-modal="true" aria-label="Supervisor">
-      <div className={'modal' + (step === 'pin' ? ' pinpad' : '')}>
-        {step === 'pin' && <>
-          <h2>Supervisor</h2>
-          <p className="muted">Enter the supervisor PIN.</p>
-          <div className={'pin' + (wrong ? ' wrong' : '')} aria-live="polite">
-            {wrong ? 'Wrong PIN' : '•'.repeat(pin.length) || '\u00a0'}
-          </div>
-          <div className="keys">
-            {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'].map((k, i) =>
-              k ? <button key={i} onClick={() => press(k)} aria-label={k === 'del' ? 'Delete' : k}>{k === 'del' ? '⌫' : k}</button>
-                : <span key={i} />)}
-          </div>
-          <div className="foot"><button onClick={onCancel}>Cancel</button></div>
-        </>}
+      <div className="modal">
+        {step === 'login' && <AdminLogin onCancel={onCancel} onOk={(name) => { setAdmin(name); setStep('menu'); }} />}
 
         {step === 'menu' && <>
           <h2>Supervisor</h2>
+          <p className="muted">Unlocked by {admin}.</p>
           <div className="menu">
-            <button onClick={() => setStep('connect')}>
-              <strong>Connect to the office</strong>
-              <span>Sign the till in so sales upload to the portal and prices come down.</span>
+            <button onClick={() => setStep('till')}>
+              <strong>Till number</strong>
+              <span>Each till at the park needs its own number. It goes on every ticket number.</span>
             </button>
             <button onClick={() => void quitTill()}>
               <strong>Close the till</strong>
               <span>Sales are saved; the till opens again where it left off.</span>
             </button>
           </div>
-          <div className="foot"><button onClick={onCancel}>Back to selling</button></div>
+          <div className="foot"><button onClick={onCancel}>Back</button></div>
         </>}
 
-        {step === 'connect' && <ConnectForm onDone={() => { onConnected(); onCancel(); }} onBack={() => setStep('menu')} />}
+        {step === 'till' && <TillNumber onBack={() => setStep('menu')} onSaved={() => { onChanged(); setStep('menu'); }} />}
       </div>
     </div>
   );
 }
 
-function ConnectForm({ onDone, onBack }: { onDone: () => void; onBack: () => void }) {
+function AdminLogin({ onCancel, onOk }: { onCancel: () => void; onOk: (name: string) => void }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [tillNo, setTillNo] = useState('1');
-  const [current, setCurrent] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    void connectedEmail().then(setCurrent).catch(() => setCurrent(null));
-    void getTillId().then((t) => setTillNo(t.replace(/^T/, '')));
-  }, []);
-
-  const connect = async () => {
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
     setBusy(true); setError(null);
     try {
-      const n = Number(tillNo);
-      if (!Number.isInteger(n) || n < 1 || n > 9) throw new Error('Till number must be 1 to 9');
-      await connectTill(email.trim(), password);
-      await db.meta.put({ key: 'tillId', value: `T${n}` });
-      onDone();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      onOk(await checkSupervisor(supabaseAuth, email, password, navigator.onLine));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      setPassword('');
     } finally {
       setBusy(false);
     }
   };
 
-  const disconnect = async () => {
-    setBusy(true);
-    try { await disconnectTill(); setCurrent(null); } finally { setBusy(false); }
+  return (
+    <form onSubmit={submit} noValidate>
+      <h2>Supervisor</h2>
+      <p className="muted">An Admin signs in with their portal email and password.</p>
+      <div className="form">
+        <label>Admin email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" autoFocus /></label>
+        <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="off" /></label>
+      </div>
+      {error && <div className="state bad" role="alert">{error}</div>}
+      <div className="foot">
+        <button type="button" onClick={onCancel}>Cancel</button>
+        <button className="primary" type="submit" disabled={busy || !email || !password}>{busy ? 'Checking…' : 'Unlock'}</button>
+      </div>
+    </form>
+  );
+}
+
+function TillNumber({ onBack, onSaved }: { onBack: () => void; onSaved: () => void }) {
+  const [tillNo, setTillNo] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => { void getTillId().then((t) => setTillNo(t.replace(/^T/, ''))); }, []);
+
+  const save = async () => {
+    const n = Number(tillNo);
+    if (!Number.isInteger(n) || n < 1 || n > 9) return setError('Till number must be 1 to 9.');
+    await db.meta.put({ key: 'tillId', value: `T${n}` });
+    onSaved();
   };
 
   return <>
-    <h2>Connect to the office</h2>
-    {current ? <>
-      <div className="state ok">Connected as {current}.</div>
-      <p className="muted">Sales upload whenever there is internet. To use a different account, disconnect first.</p>
-      <div className="foot">
-        <button onClick={onBack}>Back</button>
-        <button onClick={disconnect} disabled={busy}>Disconnect</button>
-      </div>
-    </> : <>
-      <p className="muted">Use a Sales person account, created by Admin on the Staff page of the portal. After connecting, Admin or MD approves this till on the Approved phones page.</p>
-      <div className="form">
-        <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" /></label>
-        <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="off" /></label>
-        <label>Till number<input inputMode="numeric" value={tillNo} onChange={(e) => setTillNo(e.target.value.replace(/\D/g, '').slice(0, 1))} /></label>
-      </div>
-      {error && <div className="state bad">{error}</div>}
-      <p className="muted">Needs internet now. Selling carries on without it afterwards.</p>
-      <div className="foot">
-        <button onClick={onBack}>Back</button>
-        <button className="primary" disabled={busy || !email || !password} onClick={connect}>{busy ? 'Connecting…' : 'Connect'}</button>
-      </div>
-    </>}
+    <h2>Till number</h2>
+    <p className="muted">Till 1 numbers its tickets from 100001, till 2 from 200001, and so on. Never give two tills the same number.</p>
+    <div className="form">
+      <label>Till number<input inputMode="numeric" value={tillNo} onChange={(e) => { setError(null); setTillNo(e.target.value.replace(/\D/g, '').slice(0, 1)); }} /></label>
+    </div>
+    {error && <div className="state bad">{error}</div>}
+    <div className="foot">
+      <button onClick={onBack}>Back</button>
+      <button className="primary" onClick={save} disabled={!tillNo}>Save</button>
+    </div>
   </>;
 }

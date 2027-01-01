@@ -36,6 +36,8 @@ export interface NewSaleInput {
   tender: Tender;
   cashTendered?: number | null;
   shiftId?: string | null;
+  /** The sales person signed in. */
+  cashier?: { userId: string; name: string } | null;
 }
 
 export interface CreatedSale { sale: Sale; lines: SaleLine[]; tickets: Ticket[] }
@@ -91,6 +93,7 @@ export async function createSale(input: NewSaleInput): Promise<CreatedSale> {
       id: saleId, tillId, shiftId: input.shiftId ?? null, total, tender: input.tender,
       cashTendered: input.tender === 'cash' ? input.cashTendered ?? null : null,
       printStatus: 'pending', syncStatus: 'local', rev: 0, createdAtDevice: now(),
+      soldBy: input.cashier?.userId ?? null, soldByName: input.cashier?.name ?? null,
     };
 
     await db.sales.add(sale);

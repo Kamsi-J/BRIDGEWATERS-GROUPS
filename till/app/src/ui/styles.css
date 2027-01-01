@@ -166,3 +166,35 @@ button.pill:hover { border-color: var(--ink-2); }
 .modal .form { display: grid; gap: 12px; margin: 14px 0 8px; }
 .modal .form label { display: grid; gap: 6px; font-size: 13.5px; color: var(--ink-2); font-weight: 500; }
 .modal .form input { height: 46px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r); font: inherit; font-size: 16px; }
+
+/* Sign-in: the portal's split layout (brand panel, then the form), in the park's colours */
+.signin { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); height: 100%; }
+.signin-brand { background: var(--brand); color: #fff; padding: 56px 56px 40px; display: flex; flex-direction: column; gap: 18px; border-right: 3px solid var(--gold); }
+.signin-park { display: flex; align-items: center; gap: 16px; }
+.signin-park img { height: 74px; width: auto; background: #fff; border-radius: 50%; padding: 6px; }
+.signin-park .the { font-family: var(--serif); font-size: 34px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; line-height: 1; }
+.signin-park .kind { font-size: 12px; letter-spacing: .22em; text-transform: uppercase; color: #ecd9ad; margin-top: 6px; }
+.signin-brand h1 { font-family: var(--serif); font-size: 54px; font-weight: 600; line-height: 1; margin: auto 0 0; letter-spacing: -.01em; }
+.signin-brand p { margin: 0; max-width: 30em; color: rgba(255,255,255,.82); font-size: 16px; }
+.signin-group { display: flex; align-items: center; gap: 12px; margin-top: auto; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.2); color: rgba(255,255,255,.75); font-size: 13px; }
+.signin-group img { height: 38px; width: auto; }
+.signin-form { display: flex; flex-direction: column; background: var(--surface); }
+.signin-form form { margin: auto; width: min(420px, calc(100% - 48px)); display: grid; gap: 14px; }
+.signin-form h2 { margin: 0; font-family: var(--serif); font-size: 40px; font-weight: 600; line-height: 1; color: var(--brand); }
+.signin-form .sub { margin: -4px 0 6px; color: var(--muted); }
+.signin-form label { display: grid; gap: 6px; font-size: 13.5px; font-weight: 500; color: var(--ink-2); }
+.signin-form input { height: 54px; padding: 0 14px; border: 1px solid var(--line-2); border-radius: var(--r); font-size: 17px; width: 100%; outline: none; -webkit-user-select: text; user-select: text; }
+.signin-form input:focus { border-color: var(--brand-ink); box-shadow: 0 0 0 3px rgba(125,20,22,.15); }
+.signin-form .pw { position: relative; display: block; }
+.signin-form .pw input { padding-right: 76px; }
+.signin-form .pw button { position: absolute; right: 6px; top: 7px; height: 40px; padding: 0 12px; border-color: transparent; background: transparent; color: var(--muted); font-size: 13.5px; font-weight: 500; }
+.signin-form .go { height: 58px; font-size: 17px; font-weight: 500; margin-top: 4px; }
+.signin-form .help { margin: 0; font-size: 13px; color: var(--muted); }
+.signin-form .state { margin: 0; }
+.signin-foot { display: flex; justify-content: space-between; padding: 14px 24px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); }
+@media (max-width: 1100px) { .signin-brand { padding: 40px 36px 30px; } .signin-brand h1 { font-size: 44px; } }
+
+/* Signed-in sales person in the top bar */
+.who { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--ink-2); white-space: nowrap; }
+.who strong { font-weight: 600; color: var(--ink); }
+.who button { padding: 6px 12px; font-size: 13px; font-weight: 500; }

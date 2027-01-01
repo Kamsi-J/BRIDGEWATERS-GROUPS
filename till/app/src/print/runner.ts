@@ -4,6 +4,12 @@ import type { Ticket } from '../domain/types';
 import { encodeTicket } from '../printer/escpos';
 import { JOB_PREFIX, type PrinterPort } from '../printer/PrinterPort';
 
+/** "Ada Obi" prints as "Ada" (printed in capitals). No name: the ticket prints the till instead. */
+export function cashierOnTicket(name: string | null | undefined): string | undefined {
+  const first = (name ?? '').trim().split(/\s+/)[0];
+  return first ? first.slice(0, 24) : undefined;
+}
+
 /**
  * Per-ticket print state machine (PRD: "Print state machine and recovery").
  * Rule: never batch. One ticket per write, and its outcome is on disk before the next one starts.
@@ -36,6 +42,8 @@ export async function printSale(
   try {
     const tillId = await getTillId();
     const sample = !(await pricesAreFinal());
+    // The ticket names who sold it (first name, like the park's current tickets), reprints included.
+    const cashier = cashierOnTicket((await db.sales.get(saleId))?.soldByName);
     let tickets = await ticketsFor(saleId);
     const uncertain = tickets.filter((t) => t.printStatus === 'uncertain');
     if (uncertain.length) {
@@ -56,7 +64,7 @@ export async function printSale(
       onProgress({ done, total, current: t });
       try {
         await port.write(
-          encodeTicket({ ticket: t, of: total, tillId, printedAt: new Date(), reprint, logo: true, sample }),
+          encodeTicket({ ticket: t, of: total, tillId, cashier, printedAt: new Date(), reprint, logo: true, sample }),
           `${JOB_PREFIX} ${t.serialNo}`,
         );
       } catch (e) {

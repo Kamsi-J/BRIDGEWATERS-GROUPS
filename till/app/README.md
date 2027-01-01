@@ -34,9 +34,9 @@ The tests cover the ESC/POS encoder, the write-before-print sale, and the per-ti
 
 ## Desktop app (Tauri)
 
-The till window is locked: full screen, no window buttons, Alt+F4 ignored, no right-click menu, and the app starts when Windows starts (release builds only). To close it, hold **Till 1** in the top bar for 3 seconds (or press Ctrl+Shift+Q) and enter the supervisor PIN. The PIN is a placeholder in `src/ui/SupervisorExit.tsx` until sign-in arrives in phase 3.
+The till window is locked: full screen, no window buttons, Alt+F4 ignored, no right-click menu, and the app starts when Windows starts (release builds only). To close it, hold **Till 1** in the top bar for 3 seconds (or press Ctrl+Shift+Q) and an Admin (or the MD) unlocks the supervisor screen with their portal email and password. Without internet, only an Admin who has unlocked this till before can. Behind it: the till number, and **Close the till**.
 
-The ticket copies the park's current ticket: logo, address, NO REFUND line, Date Entered, Cashier (the till's name until sign-in), Ticket No, ride, Amount, VALID FOR ONE VISIT ONLY. The logo is a 1-bit raster made by `python scripts/make-logo.py`; if the VEEDA prints garbage for it, set `PRINT_LOGO = false` in `src/printer/escpos.ts`.
+The ticket copies the park's current ticket: logo, address, NO REFUND line, Date Entered, Cashier (the signed-in sales person's first name; older sales print the till's name), Ticket No, ride, Amount, VALID FOR ONE VISIT ONLY. The logo is a 1-bit raster made by `python scripts/make-logo.py`; if the VEEDA prints garbage for it, set `PRINT_LOGO = false` in `src/printer/escpos.ts`.
 
 `src-tauri/` holds the desktop shell. Its one native command, `print_raw`, sends a ticket's bytes to a Windows printer in RAW mode, the same way `till/spike/raw-print-test.ps1` did at Oakland. The printer name is `VEEDA R7S` (`src/printer/index.ts`).
 
@@ -62,7 +62,7 @@ Without Rust, install the app and make a sale. If the printer can't be reached, 
 
 ## Not in this phase
 
-- Sign-in, shifts, cash-up and voids (phase 3)
+- Shifts, cash-up and voids (phase 3)
 
 ## Releasing an update
 
@@ -78,10 +78,12 @@ To install by hand (a new laptop, or a till on 0.3.0 or older, which still looks
 
 Sales upload to the Bridge Waters Supabase project and ride prices come down from it. Selling never waits for this.
 
-1. Run `migration_park_till.sql` (repo root) once in the Supabase SQL Editor.
-2. In the portal, Admin adds a staff member with the role **Park till** (one account per till).
-3. On the till: hold **Till 1** for 3 seconds, enter the supervisor PIN, **Connect to the office**, and enter that account's email and password and the till number.
-4. In the portal, Admin or MD approves the till on **Approved phones**. Until then the till shows "Waiting for approval" and uploads nothing.
+1. Run `migration_park_till.sql`, then `migration_till_roles.sql` (repo root), once each in the Supabase SQL Editor.
+2. In the portal, Admin adds each seller as a staff member with the role **Sales person**.
+3. The till opens on a sign-in screen. Each sales person signs in with their portal email and password (at least 8 characters). Their name shows in the top bar and prints on every ticket; **Sign out** at the end of a shift. To set the till number, use the supervisor screen.
+4. The first time anyone signs in on a laptop, Admin or MD approves it on **Approved phones**. Until then the till shows "Waiting for approval" and uploads nothing (selling still works). After that, other sales people signing in on the same laptop are approved automatically.
+
+Without internet, only someone who has signed in on this till before can sign in, with the password they used then. The till keeps a salted hash of it (`src/auth/`), never the password. When the internet comes back it signs in to Supabase with the password held in memory; a password changed in the portal, or an account that is no longer a Sales person, signs the person out at that point.
 5. Prices: **Amusement park** page in the portal (Admin and MD). Tickets print SAMPLE until someone presses "Prices are right, make them final". MD also sees takings there.
 
 The till syncs at start, every 30 seconds and when the internet comes back. A sale is uploaded again if it changes later (a reprint). `src/sync/` holds the logic; `src/test/sql.test.ts` runs the real migration in an in-memory Postgres.

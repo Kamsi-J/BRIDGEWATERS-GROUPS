@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { db } from '../db/db';
 import type { Catalog, DeviceState, Remote } from './sync';
+import { AuthFailure, type AuthRemote, type RemoteUser } from '../auth/auth';
 
 // The Bridge Waters group project, the same one the staff portal uses. The publishable key is
 // public by design; the database's row rules and functions decide what a till may do.
@@ -61,23 +62,43 @@ export const supabaseRemote: Remote = {
   },
 };
 
-/** Sign the till in with a Sales person account ("park_till" before migration_till_roles.sql). Throws a readable message. */
-export async function connectTill(email: string, password: string) {
-  const c = await sb();
-  const { data, error } = await c.auth.signInWithPassword({ email, password });
-  if (error) throw new Error(/invalid/i.test(error.message) ? 'Wrong email or password' : error.message);
-  const { data: prof } = await c.from('profiles').select('role').eq('id', data.user.id).single();
-  if (prof?.role !== 'sales_person' && prof?.role !== 'park_till') {
-    await c.auth.signOut();
-    throw new Error('That account is not a Sales person account. In the portal, Admin creates one with the role "Sales person".');
+function failure(error: { message: string; name?: string; status?: number }): AuthFailure {
+  if (/invalid login credentials/i.test(error.message)) return new AuthFailure('invalid', 'Wrong email or password.');
+  if (error.name === 'AuthRetryableFetchError' || error.status === 0 || /fetch|network|timeout|load failed/i.test(error.message)) {
+    return new AuthFailure('network', 'No internet');
   }
+  return new AuthFailure('other', error.message);
 }
 
-export async function disconnectTill() {
-  await (await sb()).auth.signOut();
+async function profile(c: SupabaseClient, userId: string, email: string): Promise<RemoteUser> {
+  const { data, error } = await c.from('profiles').select('full_name, role').eq('id', userId).single();
+  if (error) throw failure(error);
+  return { userId, name: (data?.full_name as string | null)?.trim() || email, role: String(data?.role ?? '') };
 }
 
-export async function connectedEmail(): Promise<string | null> {
-  const { data } = await (await sb()).auth.getSession();
-  return data.session?.user.email ?? null;
-}
+/** Sign-in for sales people (the till's own session) and Admin checks (a throwaway client). */
+export const supabaseAuth: AuthRemote = {
+  async signIn(email, password) {
+    const c = await sb();
+    let res;
+    try { res = await c.auth.signInWithPassword({ email, password }); } catch (e) { throw failure(e as Error); }
+    if (res.error) throw failure(res.error);
+    return profile(c, res.data.user.id, email);
+  },
+  async signOut() {
+    await (await sb()).auth.signOut({ scope: 'local' });
+  },
+  async sessionUserId() {
+    const { data } = await (await sb()).auth.getSession();
+    return data.session?.user.id ?? null;
+  },
+  async checkUser(email, password) {
+    const c = createClient(SB_URL, SB_ANON, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'oakland-till-supervisor' },
+    });
+    let res;
+    try { res = await c.auth.signInWithPassword({ email, password }); } catch (e) { throw failure(e as Error); }
+    if (res.error) throw failure(res.error);
+    try { return await profile(c, res.data.user.id, email); } finally { void c.auth.signOut({ scope: 'local' }); }
+  },
+};
