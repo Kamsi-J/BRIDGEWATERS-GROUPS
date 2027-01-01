@@ -43,7 +43,14 @@ export const supabaseRemote: Remote = {
     return !!data.session;
   },
   async checkDevice(label) {
-    const r = await rpc<{ status: DeviceState }>('check_device', { p_label: label, p_ua: navigator.userAgent });
+    const args = { p_label: label, p_ua: navigator.userAgent };
+    // park_check_till (migration_till_roles.sql) also approves a sales person on a till Admin
+    // already approved for someone else. Before that migration runs, fall back to check_device.
+    const r = await rpc<{ status: DeviceState }>('park_check_till', args)
+      .catch((e: Error) => {
+        if (/park_check_till|could not find the function/i.test(e.message)) return rpc<{ status: DeviceState }>('check_device', args);
+        throw e;
+      });
     return r.status;
   },
   async catalog() {
@@ -54,15 +61,15 @@ export const supabaseRemote: Remote = {
   },
 };
 
-/** Sign the till in with its own staff account (role "park_till"). Throws a readable message. */
+/** Sign the till in with a Sales person account ("park_till" before migration_till_roles.sql). Throws a readable message. */
 export async function connectTill(email: string, password: string) {
   const c = await sb();
   const { data, error } = await c.auth.signInWithPassword({ email, password });
   if (error) throw new Error(/invalid/i.test(error.message) ? 'Wrong email or password' : error.message);
   const { data: prof } = await c.from('profiles').select('role').eq('id', data.user.id).single();
-  if (prof?.role !== 'park_till') {
+  if (prof?.role !== 'sales_person' && prof?.role !== 'park_till') {
     await c.auth.signOut();
-    throw new Error('That account is not a till account. In the portal, Admin creates one with the role "Park till".');
+    throw new Error('That account is not a Sales person account. In the portal, Admin creates one with the role "Sales person".');
   }
 }
 
