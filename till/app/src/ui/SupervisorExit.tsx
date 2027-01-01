@@ -109,7 +109,7 @@ function ConnectForm({ onDone, onBack }: { onDone: () => void; onBack: () => voi
         <button onClick={disconnect} disabled={busy}>Disconnect</button>
       </div>
     </> : <>
-      <p className="muted">Use the till's own account (role "Park till"), created by Admin on the Staff page of the portal. After connecting, Admin or MD approves this till on the Approved phones page.</p>
+      <p className="muted">Use a Sales person account, created by Admin on the Staff page of the portal. After connecting, Admin or MD approves this till on the Approved phones page.</p>
       <div className="form">
         <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" /></label>
         <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="off" /></label>

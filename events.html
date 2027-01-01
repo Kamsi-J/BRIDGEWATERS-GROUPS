@@ -935,7 +935,9 @@ button{font-family:inherit}
             <option value="admin">Admin</option>
             <option value="storekeeper">Store Keeper</option>
             <option value="cashier">Cashier</option>
-            <option value="park_till">Park till (Oakland ticket till, not a person)</option>
+            <option value="sales_person">Sales person (sells tickets on the Oakland park till)</option>
+            <option value="auditor">Auditor (park sales figures)</option>
+            <option value="accountant">Accountant (park sales figures)</option>
             <option value="gm">General Manager (book events and raise requisitions)</option>
           </select>
         </div>
@@ -1144,7 +1146,10 @@ const ROLES={
   md:               {label:'MD',               initials:'MD',canBook:false, canOverrideReq:true},
   storekeeper:      {label:'Store Keeper',      initials:'SK',canBook:false, canRaiseReq:true},
   cashier:          {label:'Cashier',           initials:'CA',canBook:false, canPayReq:true},
-  park_till:        {label:'Park till',         initials:'PT',canBook:false},
+  sales_person:     {label:'Sales person',      initials:'SP',canBook:false},
+  park_till:        {label:'Sales person',      initials:'SP',canBook:false}, // old name, until migration_till_roles.sql runs
+  auditor:          {label:'Auditor',           initials:'AU',canBook:false},
+  accountant:       {label:'Accountant',        initials:'AC',canBook:false},
   gm:               {label:'General Manager',   initials:'GM',canBook:true,  canRaiseReq:true},
 };
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -1196,11 +1201,17 @@ async function initSupabase(){
     const{data:{session}}=await sb.auth.getSession();
     if(session){
       currentUser=session.user;
-      // A till account belongs on the till. Refuse it here before this browser is registered as its device.
+      // A sales person signs in on the park till, not here. Refuse it before this browser is registered as its device.
       const{data:who}=await sb.from('profiles').select('role').eq('id',session.user.id).single();
-      if(who?.role==='park_till'){
+      if(who?.role==='park_till'||who?.role==='sales_person'){
         await sb.auth.signOut();
-        alert('This account is for the Oakland park till. Sign in to it on the till (supervisor screen), not in the portal.');
+        alert('This account is for selling tickets on the Oakland park till. Sign in with it on the till, not in the portal.');
+        window.location.href=PORTAL_URL;return false;
+      }
+      // Auditor and Accountant get a park sales view in a later update; nothing here for them yet.
+      if(who?.role==='auditor'||who?.role==='accountant'){
+        await sb.auth.signOut();
+        alert('Your account is set up. The park sales view for Auditors and Accountants is not ready yet.');
         window.location.href=PORTAL_URL;return false;
       }
       if(!(await runDeviceGate()))return false;
@@ -1558,7 +1569,7 @@ async function submitNewStaff(){
   const role=document.getElementById('st-role').value;
   const isCash=role==='cashier';
   const cashIds=isCash?checkedLocs('st-loc'):[];
-  const propId=isCash?(cashIds[0]||null):role==='park_till'?'oak_park':(document.getElementById('st-prop').value||null);
+  const propId=isCash?(cashIds[0]||null):role==='sales_person'?'oak_park':(document.getElementById('st-prop').value||null);
   const pass=document.getElementById('st-pass').value;
   if(!name||!email||!role||!pass){showToast('Please fill in all required fields.','warn');return;}
   if(pass.length<8){showToast('Password must be at least 8 characters.','warn');return;}
