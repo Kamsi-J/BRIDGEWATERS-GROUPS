@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { db, getTillId, pricesAreFinal, requestPersistentStorage, seedIfEmpty } from '../db/db';
-import { activeRides, createSale, currentPrices, ticketsFor } from '../db/sales';
+import { activeBundles, activeItems, activeRides, bundleTickets, createSale, currentPrices, ticketsFor } from '../db/sales';
 import { naira } from '../domain/catalog';
 import { onCatalogChange, syncOnce } from '../sync/sync';
 import { supabaseAuth, supabaseRemote } from '../sync/supabase';
 import { confirmOnline, getCashier, onCashier, restoreCashier, signOut, type Cashier } from '../auth/auth';
 import { SignIn } from './SignIn';
 import { SyncPill } from './SyncPill';
-import type { OrderQuantities, Price, Ride, Tender } from '../domain/types';
+import { bundleKey, itemKey, type Bundle, type Item, type OrderQuantities, type Price, type Ride, type Tender } from '../domain/types';
 import { recoverOnStartup } from '../print/runner';
 import { printer, usingSimulator } from '../printer';
 import { PayModal } from './PayModal';
@@ -24,6 +24,8 @@ import { APP_VERSION, CHECK_EVERY_MS, checkForUpdate } from '../updates';
 const RIDE_COLOURS = ['#7d1416', '#b99a5b', '#a8504a', '#6f5a43', '#c98a5e', '#8e6a72', '#5f6f5c', '#9a7f4e'];
 
 interface LastSale { id: string; count: number; first: string; last: string }
+/** One row of the order: a ride, discounted item or bundle, and how many tickets each one prints. */
+interface OrderLine { key: string; name: string; qty: number; unit: number; perUnit: number; sub?: string }
 
 type Modal =
   | { kind: 'none' }
@@ -37,6 +39,9 @@ export function App() {
   const [ready, setReady] = useState(false);
   const [tillId, setTillId] = useState('T1');
   const [rides, setRides] = useState<Ride[]>([]);
+  const [allRides, setAllRides] = useState<Map<string, Ride>>(new Map());
+  const [items, setItems] = useState<Item[]>([]);
+  const [bundles, setBundles] = useState<Bundle[]>([]);
   const [prices, setPrices] = useState<Map<string, Price>>(new Map());
   const [qty, setQty] = useState<OrderQuantities>({});
   const [modal, setModal] = useState<Modal>({ kind: 'none' });
@@ -54,36 +59,79 @@ export function App() {
     setAttention(open.map((s) => s.id));
   }, []);
 
+  // What sellers can sell right now. Reloaded when the portal sends changes, and every minute so
+  // items and bundles with dates appear and go on time, on the till's own clock, even offline.
+  const loadCatalog = useCallback(async () => {
+    const [r, p, f, i, b, all] = await Promise.all([activeRides(), currentPrices(), pricesAreFinal(), activeItems(), activeBundles(), db.rides.toArray()]);
+    setRides(r); setPrices(p); setPricesFinal(f); setItems(i); setBundles(b); setAllRides(new Map(all.map((x) => [x.id, x])));
+  }, []);
+
   useEffect(() => {
     (async () => {
       await seedIfEmpty();
       void requestPersistentStorage();
       lockDown();
       await printer.open();
-      const [r, p, t, f] = await Promise.all([activeRides(), currentPrices(), getTillId(), pricesAreFinal()]);
-      setRides(r); setPrices(p); setTillId(t); setPricesFinal(f);
+      await loadCatalog();
+      setTillId(await getTillId());
       await restoreCashier(supabaseAuth);
       const unfinished = await recoverOnStartup(printer);
       await refreshCounts();
       setReady(true);
       if (unfinished.length) setModal({ kind: 'print', saleId: unfinished[0], autoStart: false });
     })();
-  }, [refreshCounts]);
+  }, [refreshCounts, loadCatalog]);
+  useEffect(() => {
+    if (!ready) return;
+    const t = window.setInterval(() => void loadCatalog(), 60_000);
+    return () => window.clearInterval(t);
+  }, [ready, loadCatalog]);
+
+  const rideNames = (b: Bundle) => b.rides.map((r) => `${allRides.get(r.rideId)?.name ?? r.rideId}${r.qty > 1 ? ' ×' + r.qty : ''}`).join(' + ');
+  const normalTotal = (b: Bundle) => b.rides.reduce((s, r) => s + (prices.get(r.rideId)?.price ?? 0) * r.qty, 0);
 
   const lines = useMemo(() => {
-    const out: { key: string; ride: Ride; qty: number; unit: number }[] = [];
+    const out: OrderLine[] = [];
     for (const ride of rides) {
       const n = qty[ride.id] ?? 0;
       const p = prices.get(ride.id);
-      if (n > 0 && p) out.push({ key: ride.id, ride, qty: n, unit: p.price });
+      if (n > 0 && p) out.push({ key: ride.id, name: ride.name, qty: n, unit: p.price, perUnit: 1 });
+    }
+    for (const it of items) {
+      const n = qty[itemKey(it.id)] ?? 0;
+      if (n > 0) out.push({ key: itemKey(it.id), name: it.name, qty: n, unit: it.price, perUnit: 1 });
+    }
+    for (const b of bundles) {
+      const n = qty[bundleKey(b.id)] ?? 0;
+      if (n > 0) out.push({ key: bundleKey(b.id), name: b.name, qty: n, unit: b.price, perUnit: bundleTickets(b), sub: rideNames(b) });
     }
     return out;
-  }, [rides, prices, qty]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rides, items, bundles, prices, qty, allRides]);
+  // Something in the order that is no longer on sale (its dates ended) drops out of it.
+  useEffect(() => {
+    const live = new Set([...rides.map((r) => r.id), ...items.map((i) => itemKey(i.id)), ...bundles.map((b) => bundleKey(b.id))]);
+    setQty((q) => (Object.keys(q).some((k) => q[k] > 0 && !live.has(k)) ? Object.fromEntries(Object.entries(q).filter(([k]) => live.has(k))) : q));
+  }, [rides, items, bundles]);
   const total = lines.reduce((s, l) => s + l.qty * l.unit, 0);
-  const ticketCount = lines.reduce((s, l) => s + l.qty, 0);
+  const ticketCount = lines.reduce((s, l) => s + l.qty * l.perUnit, 0);
 
   const bump = (key: string, d: number) =>
     setQty((q) => ({ ...q, [key]: Math.max(0, Math.min(99, (q[key] ?? 0) + d)) }));
+
+  const stepperRow = (key: string, name: string, price: string, note?: string) => {
+    const n = qty[key] ?? 0;
+    return (
+      <div className="row">
+        <div className="price">{price}{note && <span className="note">{note}</span>}</div>
+        <div className="stepper">
+          <button className="minus" aria-label={`One less ${name}`} disabled={n === 0} onClick={() => bump(key, -1)}>−</button>
+          <div className={'qty' + (n ? ' has' : '')} aria-live="polite">{n}</div>
+          <button className="plus" aria-label={`One more ${name}`} onClick={() => bump(key, 1)}>+</button>
+        </div>
+      </div>
+    );
+  };
 
   const pay = async (tender: Tender, cashTendered: number | null) => {
     setPaying(true); setPayError(null);
@@ -126,10 +174,7 @@ export function App() {
     return () => { window.clearInterval(timer); window.removeEventListener('online', sync); };
   }, [ready, sync]);
   // New prices from the portal show straight away; an order already being built keeps its quantities.
-  useEffect(() => onCatalogChange(async () => {
-    const [r, p, f] = await Promise.all([activeRides(), currentPrices(), pricesAreFinal()]);
-    setRides(r); setPrices(p); setPricesFinal(f);
-  }), []);
+  useEffect(() => onCatalogChange(() => void loadCatalog()), [loadCatalog]);
 
   // Supervisor exit: hold "Till 1" for 3 seconds, or Ctrl+Shift+Q.
   const holdTimer = useRef<number | undefined>(undefined);
@@ -209,20 +254,33 @@ export function App() {
               {(() => {
                 const p = prices.get(ride.id);
                 if (!p) return <div className="row"><div className="label">No price set</div></div>;
-                const n = qty[ride.id] ?? 0;
-                return (
-                  <div className="row">
-                    <div className="price">{naira(p.price)}</div>
-                    <div className="stepper">
-                      <button className="minus" aria-label={`One less ${ride.name}`} disabled={n === 0} onClick={() => bump(ride.id, -1)}>−</button>
-                      <div className={'qty' + (n ? ' has' : '')} aria-live="polite">{n}</div>
-                      <button className="plus" aria-label={`One more ${ride.name}`} onClick={() => bump(ride.id, 1)}>+</button>
-                    </div>
-                  </div>
-                );
+                return stepperRow(ride.id, ride.name, naira(p.price));
               })()}
             </div>
           ))}
+          {items.map((it) => {
+            const ride = allRides.get(it.rideId);
+            const normal = prices.get(it.rideId)?.price;
+            const colour = RIDE_COLOURS[Math.max(0, rides.findIndex((r) => r.id === it.rideId)) % RIDE_COLOURS.length];
+            return (
+              <div key={it.id} className="ride special" style={{ ['--c' as string]: colour }}>
+                <div className="tag">Discounted{ride ? ` · ${ride.name}` : ''}</div>
+                <h2>{it.name}</h2>
+                {stepperRow(itemKey(it.id), it.name, naira(it.price), normal && normal > it.price ? `was ${naira(normal)}` : undefined)}
+              </div>
+            );
+          })}
+          {bundles.map((b) => {
+            const normal = normalTotal(b);
+            return (
+              <div key={b.id} className="ride special bundle">
+                <div className="tag">Bundle · {bundleTickets(b)} tickets</div>
+                <h2>{b.name}</h2>
+                <div className="incl">{rideNames(b)}</div>
+                {stepperRow(bundleKey(b.id), b.name, naira(b.price), normal > b.price ? `save ${naira(normal - b.price)}` : undefined)}
+              </div>
+            );
+          })}
         </div>
 
         <div className="order">
@@ -232,11 +290,12 @@ export function App() {
             {lines.map((l) => (
               <div key={l.key} className="line">
                 <div>
-                  <div className="what">{l.qty} × {l.ride.name}</div>
-                  <div className="sub">{naira(l.unit)} each</div>
+                  <div className="what">{l.qty} × {l.name}</div>
+                  <div className="sub">{naira(l.unit)} each{l.perUnit > 1 ? ` · ${l.qty * l.perUnit} tickets` : ''}</div>
+                  {l.sub && <div className="sub">{l.sub}</div>}
                 </div>
                 <div className="amt">{naira(l.qty * l.unit)}</div>
-                <button className="x" aria-label={`Remove ${l.ride.name}`} onClick={() => setQty((q) => ({ ...q, [l.key]: 0 }))}>×</button>
+                <button className="x" aria-label={`Remove ${l.name}`} onClick={() => setQty((q) => ({ ...q, [l.key]: 0 }))}>×</button>
               </div>
             ))}
           </div>

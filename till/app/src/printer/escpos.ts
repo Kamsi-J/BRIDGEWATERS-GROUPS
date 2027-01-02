@@ -38,7 +38,7 @@ export const NO_REFUND = 'NO REFUND OF MONEY AFTER PAYMENT!!!';
 export const VALID_FOR = 'VALID FOR ONE VISIT ONLY';
 
 export interface TicketPrintData {
-  ticket: Pick<Ticket, 'rideName' | 'price' | 'serialNo' | 'seq'>;
+  ticket: Pick<Ticket, 'rideName' | 'price' | 'serialNo' | 'seq'> & { bundleName?: string | null };
   of: number;          // tickets in the order
   tillId: string;
   printedAt: Date;
@@ -87,6 +87,8 @@ function lines(d: TicketPrintData, width: number): Line[] {
     { s: `Ticket No: ${d.ticket.serialNo}` },
     { s: '' },
     { s: d.ticket.rideName.toUpperCase(), center: true, bold: true, big: true },
+    // A bundle ticket names its bundle; the amount is this ride's share of the bundle price.
+    ...(d.ticket.bundleName ? [{ s: `Part of: ${d.ticket.bundleName}`.toUpperCase(), center: true }] : []),
     { s: `Amount : ${d.ticket.price}`, center: true, bold: true },
     { s: VALID_FOR, center: true, bold: true },
     ...(d.reprint ? [{ s: 'REPRINT', center: true, bold: true }] : []),
