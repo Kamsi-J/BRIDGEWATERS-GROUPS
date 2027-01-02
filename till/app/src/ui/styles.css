@@ -53,6 +53,10 @@ button.pill:hover { border-color: var(--ink-2); }
 .ride .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
 .ride .label { font-size: 12.5px; color: var(--muted); }
 .ride .price { font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.ride .price .note { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
+.ride.special .tag { font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin-bottom: -6px; }
+.ride.bundle { border-top-color: var(--gold, #b99a5b); background: linear-gradient(180deg, rgba(185,154,91,.08), transparent 60%), var(--surface); }
+.ride.bundle .incl { font-size: 13px; color: var(--muted); line-height: 1.35; margin-top: -4px; }
 .stepper { display: grid; grid-template-columns: 54px 44px 54px; align-items: center; }
 .stepper button { height: 52px; font-size: 24px; line-height: 1; font-weight: 400; }
 .stepper .minus { border-radius: var(--r) 0 0 var(--r); }

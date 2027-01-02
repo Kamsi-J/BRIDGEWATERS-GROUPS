@@ -1,5 +1,5 @@
 import { db } from '../db/db';
-import type { AuditEntry, Price, Ride, Sale, SaleLine, Ticket } from '../domain/types';
+import type { AuditEntry, Bundle, Item, Price, Ride, Sale, SaleLine, Ticket } from '../domain/types';
 
 /**
  * Phase 4: copy sales up to the Bridge Waters Supabase project and bring ride prices down.
@@ -9,11 +9,21 @@ import type { AuditEntry, Price, Ride, Sale, SaleLine, Ticket } from '../domain/
 
 export type DeviceState = 'pending' | 'approved' | 'revoked' | 'exempt';
 
+/**
+ * What park_catalog sends. `active` on a ride is whether it's on sale at the moment the server
+ * answered; `on` (newer servers) is the Park manager's switch alone, so the till can apply the dates
+ * itself while offline. Items and bundles come from servers with the Park manager migration.
+ */
+export interface CatalogRide extends Ride { on?: boolean }
 export interface Catalog {
-  rides: Ride[];
+  rides: CatalogRide[];
   prices: Price[];
+  items?: Item[];
+  bundles?: Bundle[];
   pricesFinal: boolean;
 }
+
+const iso = (v: string | null | undefined) => (v ? new Date(v).toISOString() : null);
 
 export interface UploadSale extends Sale { lines: SaleLine[]; tickets: Ticket[] }
 
@@ -59,17 +69,33 @@ export async function waitingCount() {
 
 /** Replace the till's rides and prices with the portal's. Returns true if anything changed. */
 export async function applyCatalog(c: Catalog): Promise<boolean> {
-  return db.transaction('rw', db.rides, db.prices, db.meta, async () => {
-    const before = JSON.stringify([await db.rides.orderBy('sort').toArray(), await db.prices.orderBy('id').toArray(),
-      (await db.meta.get('pricesFinal'))?.value ?? false]);
+  return db.transaction('rw', [db.rides, db.prices, db.items, db.bundles, db.meta], async () => {
+    const snapshot = async (final: unknown) => JSON.stringify([await db.rides.orderBy('sort').toArray(), await db.prices.orderBy('id').toArray(),
+      await db.items.orderBy('id').toArray(), await db.bundles.orderBy('id').toArray(), final]);
+    const before = await snapshot((await db.meta.get('pricesFinal'))?.value ?? false);
     const keep = new Set(c.rides.map((r) => r.id));
     // A ride the portal doesn't list any more is hidden, not deleted: old tickets still name it.
     for (const r of await db.rides.toArray()) if (!keep.has(r.id) && r.active) await db.rides.update(r.id, { active: false });
-    await db.rides.bulkPut(c.rides.map((r) => ({ id: r.id, name: r.name, active: r.active, sort: r.sort })));
+    await db.rides.bulkPut(c.rides.map((r) => ({
+      id: r.id, name: r.name, active: r.on ?? r.active, sort: r.sort, showFrom: iso(r.showFrom), showUntil: iso(r.showUntil),
+    })));
     await db.prices.bulkPut(c.prices.map((p) => ({ id: p.id, rideId: p.rideId, price: p.price, effectiveFrom: new Date(p.effectiveFrom).toISOString() })));
+    // Items and bundles are replaced wholesale: old sales keep their own copy of names and prices.
+    if (c.items) {
+      await db.items.clear();
+      await db.items.bulkPut(c.items.map((i) => ({
+        id: i.id, rideId: i.rideId, name: i.name, price: i.price, active: i.active, sort: i.sort, showFrom: iso(i.showFrom), showUntil: iso(i.showUntil),
+      })));
+    }
+    if (c.bundles) {
+      await db.bundles.clear();
+      await db.bundles.bulkPut(c.bundles.map((b) => ({
+        id: b.id, name: b.name, price: b.price, active: b.active, sort: b.sort, showFrom: iso(b.showFrom), showUntil: iso(b.showUntil),
+        rides: (b.rides ?? []).map((r) => ({ rideId: r.rideId, qty: r.qty ?? 1 })),
+      })));
+    }
     await db.meta.put({ key: 'pricesFinal', value: c.pricesFinal });
-    const after = JSON.stringify([await db.rides.orderBy('sort').toArray(), await db.prices.orderBy('id').toArray(), c.pricesFinal]);
-    return before !== after;
+    return before !== (await snapshot(c.pricesFinal));
   });
 }
 

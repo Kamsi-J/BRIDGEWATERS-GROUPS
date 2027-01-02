@@ -1,6 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import { SEED_PRICES, SEED_RIDES } from '../domain/catalog';
-import type { AuditEntry, Price, Ride, Sale, SaleLine, Ticket } from '../domain/types';
+import type { AuditEntry, Bundle, Item, Price, Ride, Sale, SaleLine, Ticket } from '../domain/types';
 
 interface Meta { key: string; value: unknown }
 
@@ -12,6 +12,8 @@ export class TillDB extends Dexie {
   meta!: Table<Meta, string>;
   rides!: Table<Ride, string>;
   prices!: Table<Price, string>;
+  items!: Table<Item, string>;
+  bundles!: Table<Bundle, string>;
   sales!: Table<Sale, string>;
   saleLines!: Table<SaleLine, string>;
   tickets!: Table<Ticket, string>;
@@ -38,6 +40,8 @@ export class TillDB extends Dexie {
       await tx.table('sales').toCollection().modify((s) => { s.rev ??= 0; });
       await tx.table('auditLog').toCollection().modify((a) => { a.synced ??= 0; });
     });
+    // v4 (2 Jan 2027): the Park manager's discounted items and bundles.
+    this.version(4).stores({ items: 'id, sort', bundles: 'id, sort' });
   }
 }
 

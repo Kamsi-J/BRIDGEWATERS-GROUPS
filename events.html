@@ -2892,8 +2892,8 @@ const parkRidePrice=id=>parkState.current[id]?.price||0;
 const parkDtIn=iso=>{if(!iso)return'';const d=new Date(iso);const p=n=>String(n).padStart(2,'0');
   return`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;};
 const parkDtOut=v=>v?new Date(v).toISOString():null;
-const parkTillNote=`<div class="lock-bar off" style="margin-bottom:22px"><div><div class="lb-t">Needs the next till update</div>
-  <div class="lb-s">You can set these up now. The tills start selling discounted items and bundles once they are updated to the version that knows about them.</div></div></div>`;
+const parkTillNote=`<div class="lock-bar off" style="margin-bottom:22px"><div><div class="lb-t">Reaches the tills on their next sync</div>
+  <div class="lb-s">Tills on the latest version sell these, inside their dates, even without internet. A till updates itself when no one is selling; a bundle prints one ticket per ride, marked with the bundle name.</div></div></div>`;
 
 function parkTicketingHtml(){
   const st=parkState,shown=[...st.rides,...st.items,...st.bundles].filter(x=>parkShownState(x)[1]==='ok').length;
@@ -2935,7 +2935,7 @@ function parkRecordsHtml(){
     <table class="park-tbl"><tr><th>Time</th><th>Sold by</th><th>Tickets</th><th>Payment</th><th class="n">Total</th></tr>
     ${s.map(x=>`<tr><td style="white-space:nowrap">${parkTime(x.soldAt)}<div style="font-size:12.5px;color:var(--muted)">Till ${esc(String(x.till).replace(/^T/,''))}</div></td>
       <td>${esc(x.soldBy)}</td>
-      <td>${x.tickets.map(t=>`<div><button class="pt-link" onclick="parkOpenTab('tickets');parkFindTicket('${esc(t.ticketNo)}')">${esc(t.ticketNo)}</button> ${esc(t.ride)}${t.printStatus!=='printed'?' '+ptChip(PT_PRINT[t.printStatus]||[t.printStatus]):''}</div>`).join('')}</td>
+      <td>${x.tickets.map(t=>`<div><button class="pt-link" onclick="parkOpenTab('tickets');parkFindTicket('${esc(t.ticketNo)}')">${esc(t.ticketNo)}</button> ${esc(t.ride)}${t.bundle?` <span style="color:var(--muted)">· ${esc(t.bundle)}</span>`:''}${t.printStatus!=='printed'?' '+ptChip(PT_PRINT[t.printStatus]||[t.printStatus]):''}</div>`).join('')}</td>
       <td>${esc(PT_TENDER[x.tender]||x.tender)}</td><td class="n">${nairaFull(x.total)}</td></tr>`).join('')}</table>`;
 }
 
@@ -3085,7 +3085,7 @@ function parkTraceHtml(){
       <button class="pt-link" onclick="parkFindTicket('${esc(n.ticketNo)}')">${esc(n.ticketNo)}</button> ${esc(n.body)}
       <div class="meta">Raised by ${esc(n.by)}, ${parkTime(n.at)}</div></div>`).join('');
     h+=tk.length?`<table class="park-tbl" style="margin-top:14px"><tr><th>Ticket No</th><th>Ride</th><th>Sold</th><th>Sold by</th><th>What happened</th></tr>
-      ${tk.map(t=>`<tr><td><button class="pt-link" onclick="parkFindTicket('${esc(t.ticketNo)}')">${esc(t.ticketNo)}</button></td><td>${esc(t.ride)}</td>
+      ${tk.map(t=>`<tr><td><button class="pt-link" onclick="parkFindTicket('${esc(t.ticketNo)}')">${esc(t.ticketNo)}</button></td><td>${esc(t.ride)}${t.bundle?` <span style="color:var(--muted)">· ${esc(t.bundle)}</span>`:''}</td>
         <td>${parkTime(t.soldAt)} · Till ${esc(String(t.till).replace(/^T/,''))}</td><td>${esc(t.soldBy)}</td>
         <td><div class="pt-chips" style="margin:0">${t.issues.map(i=>ptChip(PT_ISSUE[i]||[i])).join('')}</div></td></tr>`).join('')}</table>`
       :`<p style="font-size:14px;color:var(--muted);margin-top:8px">No ticket had an issue in this period.</p>`;
@@ -3122,7 +3122,7 @@ function parkTicketHtml(){
   if((t.notes||[]).some(n=>n.kind==='query'&&!n.resolvedAt))chips.push(PT_ISSUE.open_query);
   const pay=PT_TENDER[s.tender]||s.tender;
   return`<div class="pt-card">
-    <div class="pt-head"><span class="pt-no">${esc(t.ticketNo)}</span><span class="pt-ride">${esc(k.ride)} · ${nairaFull(k.price)}</span></div>
+    <div class="pt-head"><span class="pt-no">${esc(t.ticketNo)}</span><span class="pt-ride">${esc(k.ride)} · ${nairaFull(k.price)}${k.bundle?` · part of ${esc(k.bundle)}`:''}</span></div>
     <div class="pt-chips">${chips.map(ptChip).join('')}</div>
     <dl class="pt-dl">
       <div><dt>Sold</dt><dd>${parkTime(s.soldAt)}</dd></div>
