@@ -2898,9 +2898,13 @@ const parkTillNote=`<div class="lock-bar off" style="margin-bottom:22px"><div><d
 function parkTicketingHtml(){
   const st=parkState,shown=[...st.rides,...st.items,...st.bundles].filter(x=>parkShownState(x)[1]==='ok').length;
   return`<div class="park-cols">
-    <div class="dev-sec"><h3>Web till</h3><div class="dev-sub">Selling tickets from a browser</div>
-      <p style="font-size:14.5px;line-height:1.6;color:var(--text)">The web version of the till is the next piece of work. Its link will appear here.
-      Until then, sales people sell on the Oakland Till desktop app.</p></div>
+    <div class="dev-sec"><h3>Web till</h3><div class="dev-sub">Selling tickets from this computer</div>
+      <p style="font-size:14.5px;line-height:1.6;color:var(--text);margin-bottom:14px">Sign in with your portal email and password. Tickets print on the
+      80&nbsp;mm receipt printer installed on this computer, one ticket per cut, and the till keeps selling with no internet. It is till 9: its tickets start at 900001.
+      The first time, Admin approves this computer on the Approved phones page (it shows as <b>Oakland web till</b>).</p>
+      <a class="btn-primary" style="display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;text-decoration:none" href="./till/">
+        <i class="ph-light ph-storefront"></i> Open the web till</a>
+      <p style="font-size:13px;line-height:1.5;color:var(--muted);margin-top:12px">In the print window, choose the receipt printer, set margins to none and paper size to the printer's roll. Chrome remembers this for next time.</p></div>
     <div class="dev-sec"><h3>Desktop till</h3><div class="dev-sub">For setting up a till laptop</div>
       <p style="font-size:14.5px;line-height:1.6;color:var(--text);margin-bottom:14px">Install it once; it then updates itself.
       Sales people sign in with their portal email and password. Admin approves a new laptop the first time.</p>

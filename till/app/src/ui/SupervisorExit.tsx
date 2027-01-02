@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { db, getTillId } from '../db/db';
 import { quitTill } from '../kiosk';
+import { MAX_DESKTOP_TILL } from '../web';
 import { checkSupervisor } from '../auth/auth';
 import { supabaseAuth } from '../sync/supabase';
 
@@ -87,7 +88,7 @@ function TillNumber({ onBack, onSaved }: { onBack: () => void; onSaved: () => vo
 
   const save = async () => {
     const n = Number(tillNo);
-    if (!Number.isInteger(n) || n < 1 || n > 9) return setError('Till number must be 1 to 9.');
+    if (!Number.isInteger(n) || n < 1 || n > MAX_DESKTOP_TILL) return setError(`Till number must be 1 to ${MAX_DESKTOP_TILL}. Till ${MAX_DESKTOP_TILL + 1} is the web till.`);
     await db.meta.put({ key: 'tillId', value: `T${n}` });
     onSaved();
   };

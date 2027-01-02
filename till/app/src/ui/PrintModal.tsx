@@ -13,13 +13,15 @@ interface Props {
   /** true right after payment; false when reopening an order the till didn't finish (startup recovery). */
   autoStart: boolean;
   onClose: (printedAll: boolean) => void;
+  /** Browser print only: the operator says some tickets didn't come out. */
+  onProblem?: () => void;
 }
 
 const STATUS_LABEL: Record<Ticket['printStatus'], string> = {
   queued: 'Waiting', printing: 'Printing', printed: 'Printed', failed: 'Not printed', uncertain: 'Check',
 };
 
-export function PrintModal({ saleId, autoStart, onClose }: Props) {
+export function PrintModal({ saleId, autoStart, onClose, onProblem }: Props) {
   const [sale, setSale] = useState<Sale | null>(null);
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [phase, setPhase] = useState<Phase>('loading');
@@ -41,7 +43,8 @@ export function PrintModal({ saleId, autoStart, onClose }: Props) {
       await refresh();
       if (out.kind === 'done') {
         setPhase('done');
-        setTimeout(() => onClose(true), 900);
+        // The browser can't tell if the tickets came out, so the operator is asked (below).
+        if (!printer.asksOperator) setTimeout(() => onClose(true), 900);
       } else if (out.kind === 'failed') {
         setError(out.error);
         setPhase('failed');
@@ -84,15 +87,22 @@ export function PrintModal({ saleId, autoStart, onClose }: Props) {
       <div className="modal">
         {phase === 'printing' && <>
           <h2>Printing tickets</h2>
+          {printer.asksOperator && <p>Choose the receipt printer in the print window and press <strong>Print</strong>.</p>}
           <p className="muted">
             {progress?.current ? `Ticket ${progress.current.seq} of ${total}: ${progress.current.rideName}` : `${printed} of ${total} printed`}
           </p>
           <div className="progress"><div style={{ width: pct + '%' }} /></div>
         </>}
 
-        {phase === 'done' && <>
+        {phase === 'done' && !printer.asksOperator && <>
           <h2>All {total} tickets printed</h2>
           <div className="state ok">Hand the tickets over. If any didn't come out, press <strong>Tickets didn't come out?</strong></div>
+        </>}
+
+        {phase === 'done' && printer.asksOperator && <>
+          <h2>Did all {total} ticket{total === 1 ? '' : 's'} come out?</h2>
+          <p>Check the printer. Each ticket should be cut separately and readable.</p>
+          <p className="muted">If you cancelled the print window, or the paper ran out, press <strong>Some didn't come out</strong> to print them again.</p>
         </>}
 
         {phase === 'failed' && <>
@@ -119,7 +129,7 @@ export function PrintModal({ saleId, autoStart, onClose }: Props) {
           <p>The till stopped while printing. Look at the ticket{uncertain.length > 1 ? 's' : ''} below. Did {uncertain.length > 1 ? 'they' : 'it'} come out complete and readable?</p>
         </>}
 
-        {phase !== 'printing' && phase !== 'loading' && (
+        {phase !== 'printing' && phase !== 'loading' && !(phase === 'done' && printer.asksOperator) && (
           <div className="tlist">
             {tickets.map((t) => (
               <div key={t.id} className="trow">
@@ -139,6 +149,10 @@ export function PrintModal({ saleId, autoStart, onClose }: Props) {
         )}
 
         <div className="foot">
+          {phase === 'done' && printer.asksOperator && <>
+            <button onClick={() => (onProblem ? onProblem() : onClose(false))}>Some didn't come out</button>
+            <button className="primary" autoFocus onClick={() => onClose(true)}>Yes, all came out</button>
+          </>}
           {(phase === 'failed' || phase === 'idle') && <button onClick={() => onClose(false)}>Leave for now</button>}
           {phase === 'failed' && <button className="primary" onClick={run}>Try again</button>}
           {phase === 'idle' && remaining > 0 && <button className="primary" onClick={run}>Print {remaining} ticket{remaining === 1 ? '' : 's'}</button>}

@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type PointerEventHandler } from 'r
 import { signIn, takeNotice } from '../auth/auth';
 import { supabaseAuth } from '../sync/supabase';
 import { APP_VERSION } from '../updates';
+import { WEB } from '../web';
 
 interface Props {
   tillId: string;
@@ -46,7 +47,7 @@ export function SignIn({ tillId, onHoldStart, onHoldEnd }: Props) {
     <div className="signin">
       <div className="signin-brand">
         <div className="signin-park">
-          <img src="/brand/oaklands-mark.png" alt="" />
+          <img src={`${import.meta.env.BASE_URL}brand/oaklands-mark.png`} alt="" />
           <div>
             <div className="the">The Oaklands</div>
             <div className="kind">Amusement Park</div>
@@ -55,7 +56,7 @@ export function SignIn({ tillId, onHoldStart, onHoldEnd }: Props) {
         <h1>Ticketing</h1>
         <p>Sign in with your work email and password to start selling. Every ticket you sell carries your name.</p>
         <div className="signin-group">
-          <img src="/brand/bridgewaters-white.png" alt="Bridge Waters" />
+          <img src={`${import.meta.env.BASE_URL}brand/bridgewaters-white.png`} alt="Bridge Waters" />
           <span>A Bridge Waters property</span>
         </div>
       </div>
@@ -90,10 +91,11 @@ export function SignIn({ tillId, onHoldStart, onHoldEnd }: Props) {
             {busy ? 'Signing in…' : 'Sign in'}
           </button>
           <p className="help">No account, or forgot your password? Ask Admin to set it up on the Staff page of the portal.</p>
+          {WEB && <p className="help"><a href="../events.html">← Back to the Bridge Waters portal</a></p>}
         </form>
         <div className="signin-foot">
           <span className="till" onPointerDown={onHoldStart} onPointerUp={onHoldEnd} onPointerLeave={onHoldEnd}>
-            Till {tillId.replace(/^T/, '')}
+            {WEB ? 'Web till' : `Till ${tillId.replace(/^T/, '')}`}
           </span>
           <span>v{APP_VERSION}</span>
         </div>

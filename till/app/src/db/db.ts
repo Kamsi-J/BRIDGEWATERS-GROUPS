@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import { SEED_PRICES, SEED_RIDES } from '../domain/catalog';
+import { WEB, WEB_TILL_ID } from '../web';
 import type { AuditEntry, Bundle, Item, Price, Ride, Sale, SaleLine, Ticket } from '../domain/types';
 
 interface Meta { key: string; value: unknown }
@@ -54,7 +55,7 @@ export async function seedIfEmpty(database: TillDB = db) {
   await database.transaction('rw', database.rides, database.prices, database.meta, async () => {
     if ((await database.rides.count()) === 0) await database.rides.bulkAdd(SEED_RIDES);
     if ((await database.prices.count()) === 0) await database.prices.bulkAdd(SEED_PRICES);
-    if (!(await database.meta.get('tillId'))) await database.meta.put({ key: 'tillId', value: 'T1' });
+    if (!(await database.meta.get('tillId'))) await database.meta.put({ key: 'tillId', value: WEB ? WEB_TILL_ID : 'T1' });
     if (!(await database.meta.get('serialCounter'))) await database.meta.put({ key: 'serialCounter', value: 0 });
   });
 }
@@ -65,6 +66,7 @@ export async function pricesAreFinal(database: TillDB = db): Promise<boolean> {
 }
 
 export async function getTillId(database: TillDB = db): Promise<string> {
+  if (WEB) return WEB_TILL_ID;
   return String((await database.meta.get('tillId'))?.value ?? 'T1');
 }
 

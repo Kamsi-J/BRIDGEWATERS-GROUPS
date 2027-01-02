@@ -56,6 +56,37 @@ export async function printSale(
     let done = tickets.filter((t) => t.printStatus === 'printed').length;
     onProgress({ done, total, current: null });
 
+    const todo = tickets.filter((t) => t.printStatus !== 'printed');
+    if (port.printBatch && todo.length) {
+      // Browser print: the whole order in one print dialog, one page per ticket.
+      await db.transaction('rw', db.tickets, async () => {
+        for (const t of todo) await db.tickets.update(t.id, { printStatus: 'printing', attempts: t.attempts + 1 });
+      });
+      onProgress({ done, total, current: todo[0] ?? null });
+      const printedAt = new Date();
+      try {
+        await port.printBatch(todo.map((t) => ({
+          ticket: t, of: total, tillId, cashier, printedAt, reprint: needsReprintMark(t), logo: true, sample,
+        })));
+      } catch (e) {
+        const error = e instanceof Error ? e.message : String(e);
+        await db.transaction('rw', db.tickets, async () => {
+          for (const t of todo) await db.tickets.update(t.id, { printStatus: 'failed', lastError: error });
+        });
+        await updateSale(saleId, { printStatus: 'needs_attention' });
+        tickets = await ticketsFor(saleId);
+        return { kind: 'failed', ticket: tickets.find((x) => x.id === todo[0].id)!, error };
+      }
+      // Sent to the print dialog. Whether the paper came out, the operator is asked next (asksOperator).
+      for (const t of todo) {
+        await db.tickets.update(t.id, { printStatus: 'printed', lastError: null });
+        if (needsReprintMark(t)) await audit('reprint', 'ticket', t.id, { serialNo: t.serialNo, saleId });
+      }
+      await updateSale(saleId, { printStatus: 'printed' });
+      onProgress({ done: total, total, current: null });
+      return { kind: 'done', printed: total };
+    }
+
     for (const t of tickets) {
       if (t.printStatus === 'printed') continue;
       const reprint = needsReprintMark(t);

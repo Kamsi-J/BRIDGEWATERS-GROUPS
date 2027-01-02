@@ -73,9 +73,9 @@ function logo(): number[] {
 }
 
 /** The ticket as lines, shared by the encoder and the on-screen preview so they can't drift apart. */
-type Line = { s: string; center?: boolean; bold?: boolean; big?: boolean; tall?: boolean };
+export type TicketLine = { s: string; center?: boolean; bold?: boolean; big?: boolean; tall?: boolean };
 
-function lines(d: TicketPrintData, width: number): Line[] {
+export function ticketLines(d: TicketPrintData, width = PAPER_CHARS): TicketLine[] {
   const rule = '-'.repeat(width);
   return [
     ...HEADER.map((s) => ({ s, center: true })),
@@ -101,7 +101,7 @@ function lines(d: TicketPrintData, width: number): Line[] {
 export function encodeTicket(d: TicketPrintData, width = PAPER_CHARS): Uint8Array {
   const bytes: number[] = [...INIT];
   if (d.logo && PRINT_LOGO) bytes.push(...align(1), ...logo(), ...feed(1));
-  for (const l of lines(d, width)) {
+  for (const l of ticketLines(d, width)) {
     bytes.push(...align(l.center ? 1 : 0));
     if (l.bold) bytes.push(...bold(true));
     if (l.big || l.tall) bytes.push(...size(l.big ? 0x11 : 0x01));
@@ -115,7 +115,7 @@ export function encodeTicket(d: TicketPrintData, width = PAPER_CHARS): Uint8Arra
 
 /** Human-readable preview of what the bytes print, for tests. */
 export function previewTicket(d: TicketPrintData, width = PAPER_CHARS): string[] {
-  return lines(d, width).map((l) => {
+  return ticketLines(d, width).map((l) => {
     const s = asciiOnly(l.s);
     const w = l.big ? width / 2 : width;
     return l.center ? ' '.repeat(Math.max(0, Math.floor((w - s.length) / 2))) + s : s;
