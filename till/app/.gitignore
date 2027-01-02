@@ -8,3 +8,5 @@ src-tauri/gen
 
 # Made by scripts/make-logo.py to eyeball the logo
 scripts/logo-preview.png
+dist-web
+dist-site

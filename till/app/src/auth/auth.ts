@@ -1,5 +1,6 @@
 import { db } from '../db/db';
 import { ITERATIONS, hashPassword, newSalt, sameHash } from './hash';
+import { WEB } from '../web';
 
 /**
  * Who is selling. Each sales person signs in with their portal email and password.
@@ -16,7 +17,8 @@ import { ITERATIONS, hashPassword, newSalt, sameHash } from './hash';
 
 export const MIN_PASSWORD = 8;
 /** 'park_till' is the old name of the role, before migration_till_roles.sql. */
-export const SELLER_ROLES = ['sales_person', 'park_till'];
+/** The web till is the Park manager's alone. */
+export const SELLER_ROLES = WEB ? ['park_manager'] : ['sales_person', 'park_till'];
 export const SUPERVISOR_ROLES = ['admin', 'md'];
 
 export interface RemoteUser { userId: string; name: string; role: string }
@@ -139,7 +141,9 @@ export async function signIn(remote: AuthRemote, emailIn: string, password: stri
     if (u) {
       if (!SELLER_ROLES.includes(u.role)) {
         await remote.signOut();
-        throw new Error('This account cannot sell tickets. In the portal, Admin gives it the role "Sales person".');
+        throw new Error(WEB
+          ? 'Only the Park manager can sell on the web till.'
+          : 'This account cannot sell tickets. In the portal, Admin gives it the role "Sales person".');
       }
       await remember(u, email, password, 'seller');
       heldPassword = null;

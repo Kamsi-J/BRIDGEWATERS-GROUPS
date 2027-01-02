@@ -19,6 +19,7 @@ import { SupervisorExit } from './SupervisorExit';
 import { lockDown } from '../kiosk';
 import { UpdateModal } from './UpdateModal';
 import { APP_VERSION, CHECK_EVERY_MS, checkForUpdate } from '../updates';
+import { WEB } from '../web';
 
 // Ride stripes: the park's maroon and gold first, then warm tones that sit with them, so operators can still find rides at a glance.
 const RIDE_COLOURS = ['#7d1416', '#b99a5b', '#a8504a', '#6f5a43', '#c98a5e', '#8e6a72', '#5f6f5c', '#9a7f4e'];
@@ -164,7 +165,7 @@ export function App() {
     setTillId(t);
     // Signed in offline earlier: now there may be internet to confirm the password with Supabase.
     if (navigator.onLine) await confirmOnline(supabaseAuth);
-    await syncOnce(supabaseRemote, { tillId: t, label: `Oakland till ${t.replace(/^T/, '')}`, online: navigator.onLine });
+    await syncOnce(supabaseRemote, { tillId: t, label: WEB ? 'Oakland web till' : `Oakland till ${t.replace(/^T/, '')}`, online: navigator.onLine });
   }, []);
   useEffect(() => {
     if (!ready) return;
@@ -178,11 +179,12 @@ export function App() {
 
   // Supervisor exit: hold "Till 1" for 3 seconds, or Ctrl+Shift+Q.
   const holdTimer = useRef<number | undefined>(undefined);
-  const startHold = () => { holdTimer.current = window.setTimeout(() => setModal({ kind: 'exit' }), 3000); };
+  // The web till has no supervisor screen: there is no app to exit and its till number is fixed.
+  const startHold = () => { if (!WEB) holdTimer.current = window.setTimeout(() => setModal({ kind: 'exit' }), 3000); };
   const endHold = () => window.clearTimeout(holdTimer.current);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'q') setModal({ kind: 'exit' });
+      if (!WEB && e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'q') setModal({ kind: 'exit' });
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -228,7 +230,7 @@ export function App() {
     <div className="app">
       <div className="topbar">
         <Brand />
-        <span className="till" onPointerDown={startHold} onPointerUp={endHold} onPointerLeave={endHold}>Till {tillId.replace(/^T/, '')}<span className="ver">v{APP_VERSION}</span></span>
+        <span className="till" onPointerDown={startHold} onPointerUp={endHold} onPointerLeave={endHold}>{WEB ? 'Web till' : `Till ${tillId.replace(/^T/, '')}`}<span className="ver">v{APP_VERSION}</span></span>
         <span className="spacer" />
         {!pricesFinal && <span className="pill warn" title="Tickets print SAMPLE until Admin or MD marks the prices final in the portal">Sample prices</span>}
         {attention.length > 0 && (
@@ -239,6 +241,7 @@ export function App() {
         )}
         <SyncPill onOpen={() => void sync()} />
         <span className="pill">{usingSimulator ? 'Printer: simulator' : `Printer: ${printer.name}`}</span>
+        {WEB && <a className="pill" href="../events.html" title="Back to the staff portal">Portal</a>}
         <span className="who">
           <span>Selling: <strong>{cashier.name}</strong></span>
           <button disabled={ticketCount > 0 || modal.kind !== 'none'} title={ticketCount > 0 ? 'Finish or clear the order first' : undefined}
@@ -325,7 +328,8 @@ export function App() {
       )}
       {modal.kind === 'print' && (
         <PrintModal key={modal.saleId + String(modal.autoStart)} saleId={modal.saleId} autoStart={modal.autoStart}
-          onClose={async () => { const id = modal.saleId; await closePrint(); await showLast(id); }} />
+          onClose={async () => { const id = modal.saleId; await closePrint(); await showLast(id); }}
+          onProblem={() => setModal({ kind: 'problem', saleId: modal.saleId })} />
       )}
       {modal.kind === 'problem' && (
         <ProblemModal saleId={modal.saleId} onCancel={() => setModal({ kind: 'none' })}

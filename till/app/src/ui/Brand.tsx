@@ -2,7 +2,7 @@
 export function Brand() {
   return (
     <div className="brandmark">
-      <img className="park-mark" src="/brand/oaklands-mark.png" alt="" />
+      <img className="park-mark" src={`${import.meta.env.BASE_URL}brand/oaklands-mark.png`} alt="" />
       <span className="park-name">
         <span className="the">The Oaklands</span>
         <span className="kind">Amusement Park</span>
@@ -10,7 +10,7 @@ export function Brand() {
       <span className="divider" aria-hidden="true" />
       <span className="group">
         <span>A Bridge Waters property</span>
-        <img src="/brand/bridgewaters.png" alt="Bridge Waters" />
+        <img src={`${import.meta.env.BASE_URL}brand/bridgewaters.png`} alt="Bridge Waters" />
       </span>
     </div>
   );
