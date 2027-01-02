@@ -372,6 +372,37 @@ button{font-family:inherit}
 .park-off{opacity:.5}
 .park-add{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:16px 6px}
 .park-add input{height:38px}
+.pt-find{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.pt-find input{height:42px;max-width:280px;font-family:var(--mono);font-size:16px}
+.pt-find button{height:42px;padding:0 18px}
+.pt-card{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);padding:22px 24px;margin-top:16px}
+.pt-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:6px}
+.pt-no{font-family:var(--mono);font-size:22px;color:var(--ink)}
+.pt-ride{font-size:15px;color:var(--text)}
+.pt-chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 14px}
+.pt-chip{font-size:12px;padding:3px 9px;border-radius:999px;background:var(--bg);color:var(--muted);border:1px solid var(--line);white-space:nowrap}
+.pt-chip.ok{background:var(--ok-bg);color:var(--ok);border-color:transparent}
+.pt-chip.warn{background:var(--warn-bg);color:var(--warn);border-color:transparent}
+.pt-chip.bad{background:var(--bad-bg);color:var(--bad);border-color:transparent}
+.pt-dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px 24px;margin:6px 0 18px}
+.pt-dl dt{font-size:12px;color:var(--muted);margin-bottom:2px}
+.pt-dl dd{font-size:14.5px;color:var(--text);margin:0}
+.pt-h4{font-size:12.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:18px 0 8px}
+.pt-log{list-style:none;padding:0;margin:0;font-size:14px}
+.pt-log li{padding:8px 0;border-bottom:1px solid var(--line);display:flex;gap:14px}
+.pt-log time{color:var(--muted);min-width:150px;font-variant-numeric:tabular-nums}
+.pt-link{font-family:var(--mono);color:var(--azure-ink,var(--ink));cursor:pointer;text-decoration:underline;text-underline-offset:3px;background:none;border:none;padding:0;font-size:inherit}
+.pt-note{padding:12px 0;border-bottom:1px solid var(--line);font-size:14px}
+.pt-note .meta{font-size:12.5px;color:var(--muted);margin-top:4px}
+.pt-note .res{margin-top:8px;padding-left:12px;border-left:2px solid var(--ok);font-size:13.5px}
+.pt-resolve{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.pt-resolve input{height:36px;flex:1;min-width:200px}
+.pt-resolve button{height:36px;padding:0 12px}
+.pt-add{display:grid;gap:8px;margin-top:12px;max-width:560px}
+.pt-add .row{display:flex;gap:8px;align-items:center}
+.pt-add select{height:38px;max-width:150px}
+.pt-add button{height:38px;padding:0 16px}
+.pt-miss{padding:14px 16px;border-left:3px solid var(--bad);background:var(--bad-bg);color:var(--text);font-size:14px;line-height:1.55;border-radius:var(--r)}
 
 /* Payroll page */
 .pay-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:18px 0 22px}
@@ -1208,12 +1239,6 @@ async function initSupabase(){
         alert('This account is for selling tickets on the Oakland park till. Sign in with it on the till, not in the portal.');
         window.location.href=PORTAL_URL;return false;
       }
-      // Auditor and Accountant get a park sales view in a later update; nothing here for them yet.
-      if(who?.role==='auditor'||who?.role==='accountant'){
-        await sb.auth.signOut();
-        alert('Your account is set up. The park sales view for Auditors and Accountants is not ready yet.');
-        window.location.href=PORTAL_URL;return false;
-      }
       if(!(await runDeviceGate()))return false;
       const{data:profile}=await sb.from('profiles').select('*').eq('id',session.user.id).single();
       if(profile){
@@ -1232,6 +1257,10 @@ async function initSupabase(){
       // Roles without event calendar go straight to requisitions
       if(S.role==='storekeeper'||S.role==='cashier'){
         setTimeout(()=>switchPage('requisitions'),0);
+      }
+      // Auditor and Accountant only have the Amusement park page (read-only, plus ticket notes)
+      if(isParkReader(S.role)){
+        setTimeout(()=>switchPage('park'),0);
       }
       // MD lands on the executive dashboard
       if(S.role==='md'){
@@ -1373,6 +1402,8 @@ function closeMobSidebar(){
 function switchPage(p){
   // Cashier and storekeeper have no business with event bookings
   if(p==='events'&&(S.role==='cashier'||S.role==='storekeeper'))p='requisitions';
+  // Auditor and Accountant only have the Amusement park page
+  if(isParkReader(S.role))p='park';
   S.page=p;
   document.querySelectorAll('.nav-item[data-page]').forEach(el=>el.classList.toggle('active',el.dataset.page===p));
   document.getElementById('pageDash').style.display=p==='dashboard'?'':'none';
@@ -1431,7 +1462,7 @@ function updateLocPill(){
 
 function updateNavForRole(role){
   const navEvents=document.querySelector('.nav-item[data-page="events"]');
-  if(navEvents)navEvents.style.display=(role==='cashier'||role==='storekeeper')?'none':'';
+  if(navEvents)navEvents.style.display=(isParkReader(role)||role==='cashier'||role==='storekeeper')?'none':'';
   const bf=document.getElementById('evBranchFilter');
   if(bf){
     const all=role==='admin'||role==='md';
@@ -1445,7 +1476,8 @@ function updateNavForRole(role){
   const navDev=document.getElementById('navDevices');
   if(navDev)navDev.style.display=(role==='admin'||role==='md')?'':'none';
   const navPark=document.getElementById('navPark');
-  if(navPark)navPark.style.display=(role==='admin'||role==='md')?'':'none';
+  if(navPark)navPark.style.display=(role==='admin'||role==='md'||isParkReader(role))?'':'none';
+  if(isParkReader(role)){const nr=document.querySelector('.nav-item[data-page="requisitions"]');if(nr)nr.style.display='none';}
   const navPay=document.getElementById('navPayroll');
   if(navPay)navPay.style.display=(role==='admin'||role==='md')?'':'none';
   const navStaff=document.getElementById('navStaff');
@@ -2688,9 +2720,14 @@ function updateDevBadge(){
   el.textContent=n;el.classList.toggle('show',n>0);
 }
 // ── AMUSEMENT PARK (till sales and ride prices) ───────────────
-// MD sees takings uploaded by the park tills. Admin and MD set ride prices; the tills pick
-// them up the next time they have internet. Needs migration_park_till.sql.
-let parkRange='today',parkState=null;
+// MD, Auditor and Accountant see takings uploaded by the park tills. Admin and MD set ride
+// prices; the tills pick them up the next time they have internet. All four can trace a
+// ticket by its number and write notes or queries on it. Auditor and Accountant cannot
+// change anything else. Needs migration_park_till.sql, migration_till_roles.sql and
+// migration_park_ticket_lookup.sql.
+let parkRange='today',parkState=null,parkTicket=null,parkIssues=null,parkTab='';
+function isParkReader(r){return r==='auditor'||r==='accountant'}
+const parkSeesTakings=r=>r==='md'||isParkReader(r);
 const lagosDay=(d=new Date())=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Lagos'}).format(d);
 function parkDates(){
   const to=lagosDay();
@@ -2700,7 +2737,9 @@ function parkDates(){
 }
 async function loadParkPage(){
   const body=document.getElementById('parkBody');
-  document.getElementById('parkIntro').textContent=S.role==='md'
+  document.getElementById('parkIntro').textContent=isParkReader(S.role)
+    ?'Takings from the Oakland park tills, uploaded whenever a till has internet. Trace any ticket by its number and write a note or raise a query on it. Prices are set by the Admin or MD.'
+    :S.role==='md'
     ?'Takings from the Oakland park tills, uploaded whenever a till has internet, and the ride prices the tills use.'
     :'Ride prices for the Oakland park tills. A change reaches the tills the next time they have internet. Takings are visible to the MD.';
   if(!parkState)body.innerHTML='<p style="color:var(--muted);font-size:14px">Loading...</p>';
@@ -2710,10 +2749,13 @@ async function loadParkPage(){
       sb.from('park_rides').select('*').order('sort'),
       sb.from('park_prices').select('*').order('effective_from',{ascending:false}),
       sb.from('app_settings').select('value').eq('key','park_prices_final').maybeSingle(),
-      S.role==='md'?sb.rpc('park_summary',{p_from:from,p_to:to}):Promise.resolve({data:null,error:null}),
+      parkSeesTakings(S.role)?sb.rpc('park_summary',{p_from:from,p_to:to}):Promise.resolve({data:null,error:null}),
     ]);
     const err=rides.error||prices.error||sum.error;
     if(err)throw err;
+    // Ticket issues need migration_park_ticket_lookup.sql; the rest of the page works without it.
+    const iss=await sb.rpc('park_ticket_issues',{p_from:from,p_to:to});
+    parkIssues=iss.error?{error:iss.error.message||'Could not load'}:iss.data;
     const now=Date.now();
     const current={};
     for(const p of prices.data)if(new Date(p.effective_from).getTime()<=now&&!current[p.ride_id])current[p.ride_id]=p;
@@ -2728,12 +2770,19 @@ async function loadParkPage(){
 function renderPark(){
   const body=document.getElementById('parkBody');if(!body||!parkState)return;
   const{rides,current,final,sum}=parkState;
-  let h='';
-  if(S.role==='md'&&sum){
-    const r=(k,l)=>`<button class="btn-ghost${parkRange===k?' on':''}" onclick="parkRange='${k}';loadParkPage()">${l}</button>`;
+  // Tabs: Sales (takings), Trace tickets (search, issues, notes), Ride prices
+  const tabs=[];
+  if(parkSeesTakings(S.role))tabs.push(['sales','Sales']);
+  tabs.push(['tickets','Trace tickets'],['prices','Ride prices']);
+  if(!tabs.some(t=>t[0]===parkTab))parkTab=tabs[0][0];
+  const r=(k,l)=>`<button class="btn-ghost${parkRange===k?' on':''}" onclick="parkRange='${k}';loadParkPage()">${l}</button>`;
+  const rangeBar=`<div class="park-range">${r('today','Today')}${r('week','Last 7 days')}${r('month','This month')}</div>`;
+  let h=`<div class="req-tabs" style="margin-bottom:26px">${tabs.map(([k,l])=>`<button class="req-tab${parkTab===k?' active':''}" onclick="parkTab='${k}';renderPark()">${l}</button>`).join('')}</div>`;
+  if(parkTab==='sales'&&!sum)h+=`<p style="color:var(--muted);font-size:14px">No takings to show.</p>`;
+  if(parkTab==='sales'&&sum){
     const tenderLbl={cash:'Cash',pos:'POS card',transfer:'Transfer'};
     const tills=Object.entries(sum.byTill||{});
-    h+=`<div class="park-range">${r('today','Today')}${r('week','Last 7 days')}${r('month','This month')}</div>
+    h+=rangeBar+`
     <div class="stats-grid">
       <div class="stat-card"><div class="stat-lbl">Takings</div><div class="stat-val">${fmtMoney(sum.total)}</div><div class="stat-sub">${nairaFull(sum.total)}</div></div>
       <div class="stat-card"><div class="stat-lbl">Tickets</div><div class="stat-val">${Number(sum.tickets).toLocaleString()}</div><div class="stat-sub">${Number(sum.sales).toLocaleString()} sale${sum.sales==1?'':'s'}</div></div>
@@ -2747,7 +2796,20 @@ function renderPark(){
       <div class="dev-sec"><h3>By payment</h3><div class="dev-sub">Cash should match the till drawer</div>
         <table class="park-tbl">${['cash','pos','transfer'].map(k=>`<tr><td>${tenderLbl[k]}</td><td class="n">${nairaFull(sum.byTender[k]||0)}</td></tr>`).join('')}
         ${tills.length>1?tills.map(([t,v])=>`<tr><td>Till ${esc(t.replace(/^T/,''))}</td><td class="n">${nairaFull(v)}</td></tr>`).join(''):''}</table></div>
-    </div>`;
+    </div>
+    ${(sum.bySeller||[]).length?`<div class="dev-sec" style="margin-bottom:44px"><h3>By sales person</h3><div class="dev-sub">From the name of whoever was signed in on the till</div>
+      <table class="park-tbl"><tr><th>Sales person</th><th class="n">Sales</th><th class="n">Takings</th></tr>
+      ${sum.bySeller.map(x=>`<tr><td>${esc(x.seller)}</td><td class="n">${x.sales}</td><td class="n">${nairaFull(x.total)}</td></tr>`).join('')}</table></div>`:''}`;
+  }
+  if(parkTab==='tickets')h+=rangeBar+parkTraceHtml();
+  if(parkTab!=='prices'){body.innerHTML=h;return;}
+  if(isParkReader(S.role)){
+    h+=`<div class="lock-bar ${final?'on':'off'}"><div><div class="lb-t">${final?'Prices are final':'Sample prices'}</div>
+      <div class="lb-s">${final?'Tickets print normally.':'Tickets print "SAMPLE - NOT VALID FOR RIDES" until the Admin or MD makes the prices final.'}</div></div></div>
+    <div class="dev-sec"><h3>Ride prices</h3><div class="dev-sub">Set by the Admin or MD. Past sales keep the price they were sold at.</div>
+      <table class="park-tbl"><tr><th>Ride</th><th class="n">Price now</th></tr>
+      ${rides.filter(x=>x.active).map(x=>`<tr><td>${esc(x.name)}</td><td class="n">${current[x.id]?nairaFull(current[x.id].price):'Not set'}</td></tr>`).join('')}</table></div>`;
+    body.innerHTML=h;return;
   }
   h+=`<div class="lock-bar ${final?'on':'off'}">
     <div><div class="lb-t">${final?'Prices are final':'Sample prices'}</div>
@@ -2769,6 +2831,123 @@ function renderPark(){
   body.innerHTML=h;
 }
 const parkNum=v=>Number(String(v||'').replace(/[^0-9]/g,''));
+const parkTime=ts=>ts?new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Lagos',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(ts)):'';
+const PT_ISSUE={not_printed:['Not printed','bad'],uncertain:['Uncertain','warn'],reprinted:['Reprinted','warn'],was_uncertain:['Was uncertain','warn'],
+  reported_missing:['Reported missing','bad'],open_query:['Open query','bad'],has_notes:['Has notes','']};
+const PT_EVENT={reprint:'Reprinted',uncertain_reprint:'Reprinted after the till stopped while printing it',
+  ticket_uncertain:'The till stopped while printing it, so it may not have come out',uncertain_confirmed:'Cashier confirmed it came out',
+  ticket_problem:'Cashier reported it did not come out'};
+const PT_PRINT={printed:['Printed','ok'],failed:['Not printed','bad'],uncertain:['Uncertain','warn'],queued:['Waiting to print','warn'],printing:['Printing','warn']};
+const PT_TENDER={cash:'Cash',pos:'POS card',transfer:'Transfer'};
+const ptChip=([l,c])=>`<span class="pt-chip ${c||''}">${esc(l)}</span>`;
+function parkTraceHtml(){
+  let h=`<div class="dev-sec" style="margin-bottom:44px"><h3>Trace a ticket</h3>
+    <div class="dev-sub">Type the Ticket No printed on the ticket to see who sold it, when, and anything logged against it.</div>
+    <form class="pt-find" onsubmit="event.preventDefault();parkFindTicket(document.getElementById('pt-no').value)">
+      <input class="form-input" id="pt-no" inputmode="numeric" autocomplete="off" placeholder="Ticket No, e.g. 100123" value="${esc(parkTicket?.ticketNo||'')}">
+      <button class="btn-primary" type="submit">Find ticket</button></form>
+    <div id="pt-result">${parkTicketHtml()}</div></div>`;
+  h+=`<div class="dev-sec" style="margin-bottom:44px"><h3>Tickets with issues</h3>`;
+  if(!parkIssues)h+=`<div class="dev-sub">Loading...</div>`;
+  else if(parkIssues.error)h+=/park_ticket|does not exist|schema cache/i.test(parkIssues.error)
+    ?`<div class="dev-sub">Run <b>migration_park_ticket_lookup.sql</b> once in the Supabase SQL Editor to trace tickets.</div>`
+    :`<div class="dev-sub">Could not load: ${esc(parkIssues.error)}</div>`;
+  else{
+    const oq=parkIssues.openQueries||[],tk=parkIssues.tickets||[];
+    h+=`<div class="dev-sub">Reprints, tickets that did not print, open queries and notes, for the period chosen above</div>`;
+    if(oq.length)h+=`<div class="pt-h4">Open queries (${oq.length}, any date)</div>`+oq.map(n=>`<div class="pt-note">
+      <button class="pt-link" onclick="parkFindTicket('${esc(n.ticketNo)}')">${esc(n.ticketNo)}</button> ${esc(n.body)}
+      <div class="meta">Raised by ${esc(n.by)}, ${parkTime(n.at)}</div></div>`).join('');
+    h+=tk.length?`<table class="park-tbl" style="margin-top:14px"><tr><th>Ticket No</th><th>Ride</th><th>Sold</th><th>Sold by</th><th>What happened</th></tr>
+      ${tk.map(t=>`<tr><td><button class="pt-link" onclick="parkFindTicket('${esc(t.ticketNo)}')">${esc(t.ticketNo)}</button></td><td>${esc(t.ride)}</td>
+        <td>${parkTime(t.soldAt)} · Till ${esc(String(t.till).replace(/^T/,''))}</td><td>${esc(t.soldBy)}</td>
+        <td><div class="pt-chips" style="margin:0">${t.issues.map(i=>ptChip(PT_ISSUE[i]||[i])).join('')}</div></td></tr>`).join('')}</table>`
+      :`<p style="font-size:14px;color:var(--muted);margin-top:8px">No ticket had an issue in this period.</p>`;
+  }
+  return h+`</div>`;
+}
+function parkNotesHtml(t){
+  const notes=t.notes||[];
+  let h=`<div class="pt-h4">Notes and queries</div>`;
+  h+=notes.length?notes.map(n=>`<div class="pt-note">
+      <span class="pt-chip ${n.kind==='query'?(n.resolvedAt?'ok':'bad'):''}">${n.kind==='query'?(n.resolvedAt?'Query, resolved':'Query, open'):'Note'}</span> ${esc(n.body)}
+      <div class="meta">${esc(n.by)}, ${parkTime(n.at)}</div>
+      ${n.resolvedAt?`<div class="res">${esc(n.resolution)}<div class="meta">Resolved by ${esc(n.resolvedBy)}, ${parkTime(n.resolvedAt)}</div></div>`
+        :n.kind==='query'?`<div class="pt-resolve"><input class="form-input" id="ptr-${esc(n.id)}" placeholder="How was it resolved?">
+          <button class="btn-ghost" onclick="parkResolveQuery('${esc(n.id)}')">Mark resolved</button></div>`:''}
+    </div>`).join(''):`<p style="font-size:14px;color:var(--muted)">None yet.</p>`;
+  h+=`<div class="pt-add"><textarea class="form-ta" id="pt-body" rows="3" maxlength="2000" placeholder="What did you find, or what needs explaining?"></textarea>
+    <div class="row"><select class="form-input" id="pt-kind"><option value="note">Note</option><option value="query">Query (needs an answer)</option></select>
+    <button class="btn-primary" onclick="parkAddNote()">Save</button></div>
+    <div style="font-size:12.5px;color:var(--muted)">Notes and queries are kept permanently with your name. They cannot be edited or deleted.</div></div>`;
+  return h;
+}
+function parkTicketHtml(){
+  const t=parkTicket;if(!t)return'';
+  if(t.loading)return`<p style="font-size:14px;color:var(--muted);margin-top:10px">Looking up ${esc(t.ticketNo)}...</p>`;
+  if(t.error)return`<div class="pt-miss" style="margin-top:14px">${esc(t.error)}</div>`;
+  if(!t.found)return`<div class="pt-card"><div class="pt-head"><span class="pt-no">${esc(t.ticketNo)}</span></div>
+    <div class="pt-miss">No ticket with this number has been uploaded from any till. If someone has it on paper, check the number again.
+    It could be from a till that has not had internet since it was sold, or it may not be a real ticket.</div>${parkNotesHtml(t)}</div>`;
+  const k=t.ticket,s=t.sale,ev=t.events||[];
+  const chips=[PT_PRINT[k.printStatus]||[k.printStatus]];
+  if(ev.some(e=>e.action==='reprint'||e.action==='uncertain_reprint'))chips.push(PT_ISSUE.reprinted);
+  if(ev.some(e=>e.action==='ticket_problem'))chips.push(PT_ISSUE.reported_missing);
+  if((t.notes||[]).some(n=>n.kind==='query'&&!n.resolvedAt))chips.push(PT_ISSUE.open_query);
+  const pay=PT_TENDER[s.tender]||s.tender;
+  return`<div class="pt-card">
+    <div class="pt-head"><span class="pt-no">${esc(t.ticketNo)}</span><span class="pt-ride">${esc(k.ride)} · ${nairaFull(k.price)}</span></div>
+    <div class="pt-chips">${chips.map(ptChip).join('')}</div>
+    <dl class="pt-dl">
+      <div><dt>Sold</dt><dd>${parkTime(s.soldAt)}</dd></div>
+      <div><dt>Sold by</dt><dd>${esc(s.soldBy)}</dd></div>
+      <div><dt>Till</dt><dd>Till ${esc(String(s.till).replace(/^T/,''))}</dd></div>
+      <div><dt>Payment</dt><dd>${esc(pay)}${s.tender==='cash'&&s.cashTendered?`, ${nairaFull(s.cashTendered)} handed over`:''}</dd></div>
+      <div><dt>Whole sale</dt><dd>${nairaFull(s.total)} for ${(t.saleTickets||[]).length} ticket${(t.saleTickets||[]).length==1?'':'s'}</dd></div>
+      <div><dt>Printing</dt><dd>${k.attempts>1?`${k.attempts} attempts`:'First attempt'}${k.lastError?`, last error: ${esc(k.lastError)}`:''}</dd></div>
+      <div><dt>Reached the office</dt><dd>${parkTime(s.receivedAt)}</dd></div>
+    </dl>
+    ${(t.saleTickets||[]).length>1?`<div class="pt-h4">Tickets in the same sale</div><table class="park-tbl"><tr><th>Ticket No</th><th>Ride</th><th class="n">Price</th><th>Print</th></tr>
+      ${t.saleTickets.map(x=>`<tr><td>${x.ticketNo===t.ticketNo?`<b style="font-family:var(--mono)">${esc(x.ticketNo)}</b>`:`<button class="pt-link" onclick="parkFindTicket('${esc(x.ticketNo)}')">${esc(x.ticketNo)}</button>`}</td>
+        <td>${esc(x.ride)}</td><td class="n">${nairaFull(x.price)}</td><td>${ptChip(PT_PRINT[x.printStatus]||[x.printStatus])}</td></tr>`).join('')}</table>`:''}
+    <div class="pt-h4">Till log</div>
+    ${ev.length?`<ul class="pt-log">${ev.map(e=>`<li><time>${parkTime(e.at)}</time><span>${esc(PT_EVENT[e.action]||e.action)} (Till ${esc(String(e.till).replace(/^T/,''))})</span></li>`).join('')}</ul>`
+      :`<p style="font-size:14px;color:var(--muted)">Nothing logged. It printed normally.</p>`}
+    ${parkNotesHtml(t)}</div>`;
+}
+function parkShowTicket(){const el=document.getElementById('pt-result');if(el)el.innerHTML=parkTicketHtml();}
+async function parkFindTicket(no){
+  no=String(no||'').trim();
+  if(!no){showToast('Type the ticket number first.','warn');return;}
+  const inp=document.getElementById('pt-no');if(inp)inp.value=no;
+  parkTicket={ticketNo:no,loading:true};parkShowTicket();
+  document.getElementById('pt-result')?.scrollIntoView({behavior:'smooth',block:'nearest'});
+  const{data,error}=await sb.rpc('park_ticket_lookup',{p_ticket_no:no});
+  parkTicket=error?{ticketNo:no,error:/park_ticket|does not exist|schema cache/i.test(error.message||'')
+    ?'Run migration_park_ticket_lookup.sql once in the Supabase SQL Editor to trace tickets.':(error.message||'Could not look it up')}:data;
+  parkShowTicket();
+}
+async function parkRefreshIssues(){
+  const{from,to}=parkDates();
+  const iss=await sb.rpc('park_ticket_issues',{p_from:from,p_to:to});
+  if(!iss.error){parkIssues=iss.data;renderPark();}
+}
+async function parkAddNote(){
+  const body=document.getElementById('pt-body')?.value.trim(),kind=document.getElementById('pt-kind')?.value;
+  if(!body){showToast('Write the note first.','warn');return;}
+  const{error}=await sb.rpc('park_ticket_add_note',{p_ticket_no:parkTicket.ticketNo,p_kind:kind,p_body:body});
+  if(error){showToast('Error: '+error.message,'err');return;}
+  showToast(kind==='query'?'Query raised.':'Note saved.','ok');
+  await parkFindTicket(parkTicket.ticketNo);parkRefreshIssues();
+}
+async function parkResolveQuery(id){
+  const res=document.getElementById('ptr-'+id)?.value.trim();
+  if(!res){showToast('Say how the query was resolved.','warn');return;}
+  const{error}=await sb.rpc('park_ticket_resolve',{p_note:id,p_resolution:res});
+  if(error){showToast('Error: '+error.message,'err');return;}
+  showToast('Query resolved.','ok');
+  await parkFindTicket(parkTicket.ticketNo);parkRefreshIssues();
+}
 async function parkSetPrice(id){
   const n=parkNum(document.getElementById('pp-'+id)?.value);
   if(!n){showToast('Type the new price first.','warn');return;}
