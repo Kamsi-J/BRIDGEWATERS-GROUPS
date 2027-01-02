@@ -2725,7 +2725,7 @@ function updateDevBadge(){
 // ticket by its number and write notes or queries on it. Auditor and Accountant cannot
 // change anything else. Needs migration_park_till.sql, migration_till_roles.sql and
 // migration_park_ticket_lookup.sql.
-let parkRange='today',parkState=null,parkTicket=null,parkIssues=null;
+let parkRange='today',parkState=null,parkTicket=null,parkIssues=null,parkTab='';
 function isParkReader(r){return r==='auditor'||r==='accountant'}
 const parkSeesTakings=r=>r==='md'||isParkReader(r);
 const lagosDay=(d=new Date())=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Lagos'}).format(d);
@@ -2770,12 +2770,19 @@ async function loadParkPage(){
 function renderPark(){
   const body=document.getElementById('parkBody');if(!body||!parkState)return;
   const{rides,current,final,sum}=parkState;
-  let h='';
-  if(parkSeesTakings(S.role)&&sum){
-    const r=(k,l)=>`<button class="btn-ghost${parkRange===k?' on':''}" onclick="parkRange='${k}';loadParkPage()">${l}</button>`;
+  // Tabs: Sales (takings), Trace tickets (search, issues, notes), Ride prices
+  const tabs=[];
+  if(parkSeesTakings(S.role))tabs.push(['sales','Sales']);
+  tabs.push(['tickets','Trace tickets'],['prices','Ride prices']);
+  if(!tabs.some(t=>t[0]===parkTab))parkTab=tabs[0][0];
+  const r=(k,l)=>`<button class="btn-ghost${parkRange===k?' on':''}" onclick="parkRange='${k}';loadParkPage()">${l}</button>`;
+  const rangeBar=`<div class="park-range">${r('today','Today')}${r('week','Last 7 days')}${r('month','This month')}</div>`;
+  let h=`<div class="req-tabs" style="margin-bottom:26px">${tabs.map(([k,l])=>`<button class="req-tab${parkTab===k?' active':''}" onclick="parkTab='${k}';renderPark()">${l}</button>`).join('')}</div>`;
+  if(parkTab==='sales'&&!sum)h+=`<p style="color:var(--muted);font-size:14px">No takings to show.</p>`;
+  if(parkTab==='sales'&&sum){
     const tenderLbl={cash:'Cash',pos:'POS card',transfer:'Transfer'};
     const tills=Object.entries(sum.byTill||{});
-    h+=`<div class="park-range">${r('today','Today')}${r('week','Last 7 days')}${r('month','This month')}</div>
+    h+=rangeBar+`
     <div class="stats-grid">
       <div class="stat-card"><div class="stat-lbl">Takings</div><div class="stat-val">${fmtMoney(sum.total)}</div><div class="stat-sub">${nairaFull(sum.total)}</div></div>
       <div class="stat-card"><div class="stat-lbl">Tickets</div><div class="stat-val">${Number(sum.tickets).toLocaleString()}</div><div class="stat-sub">${Number(sum.sales).toLocaleString()} sale${sum.sales==1?'':'s'}</div></div>
@@ -2794,7 +2801,8 @@ function renderPark(){
       <table class="park-tbl"><tr><th>Sales person</th><th class="n">Sales</th><th class="n">Takings</th></tr>
       ${sum.bySeller.map(x=>`<tr><td>${esc(x.seller)}</td><td class="n">${x.sales}</td><td class="n">${nairaFull(x.total)}</td></tr>`).join('')}</table></div>`:''}`;
   }
-  h+=parkTraceHtml();
+  if(parkTab==='tickets')h+=rangeBar+parkTraceHtml();
+  if(parkTab!=='prices'){body.innerHTML=h;return;}
   if(isParkReader(S.role)){
     h+=`<div class="lock-bar ${final?'on':'off'}"><div><div class="lb-t">${final?'Prices are final':'Sample prices'}</div>
       <div class="lb-s">${final?'Tickets print normally.':'Tickets print "SAMPLE - NOT VALID FOR RIDES" until the Admin or MD makes the prices final.'}</div></div></div>
