@@ -705,10 +705,6 @@ button{font-family:inherit}
       <div class="nav-icon"><i class="ph-light ph-device-mobile"></i></div>
       <div class="nav-txt"><span>Approved phones</span><span class="nav-count" id="devNavCount"></span></div>
     </div>
-    <div class="nav-item" id="navPark" data-page="park" style="display:none" onclick="switchPage('park');closeMobSidebar()">
-      <div class="nav-icon"><i class="ph-light ph-ticket"></i></div>
-      <div class="nav-txt"><span>Amusement park</span></div>
-    </div>
     <div class="nav-item" id="navPayroll" data-page="payroll" style="display:none" onclick="switchPage('payroll');closeMobSidebar()">
       <div class="nav-icon"><i class="ph-light ph-money"></i></div>
       <div class="nav-txt"><span>Payroll</span></div>
@@ -721,6 +717,7 @@ button{font-family:inherit}
       <div class="nav-icon"><i class="ph-light ph-download-simple"></i></div>
       <div class="nav-txt"><span>Install the app</span></div>
     </div>
+    <div id="navPark" style="display:none"></div>
     <div class="nav-sec-lbl">Coming soon</div>
     <div class="nav-item dimmed">
       <div class="nav-icon"><i class="ph-light ph-desktop"></i></div>
@@ -1405,9 +1402,14 @@ function switchPage(p){
   // Cashier and storekeeper have no business with event bookings
   if(p==='events'&&(S.role==='cashier'||S.role==='storekeeper'))p='requisitions';
   // Auditor and Accountant only have the Amusement park page
+  // A park section from the sidebar, e.g. 'park:bundles'
+  let parkSub=null;
+  if(typeof p==='string'&&p.startsWith('park:')){parkSub=p.slice(5);p='park';}
   if(isParkOnly(S.role))p='park';
   S.page=p;
-  document.querySelectorAll('.nav-item[data-page]').forEach(el=>el.classList.toggle('active',el.dataset.page===p));
+  if(p==='park'){const pt=parkTabsFor(S.role);if(parkSub&&pt.some(t=>t[0]===parkSub))parkTab=parkSub;if(!pt.some(t=>t[0]===parkTab))parkTab=pt[0][0];}
+  const navKey=p==='park'?'park:'+parkTab:p;
+  document.querySelectorAll('.nav-item[data-page]').forEach(el=>el.classList.toggle('active',el.dataset.page===navKey));
   document.getElementById('pageDash').style.display=p==='dashboard'?'':'none';
   document.getElementById('pageEvents').style.display=p==='events'?'':'none';
   document.getElementById('pageReq').style.display=p==='requisitions'?'':'none';
@@ -1420,6 +1422,7 @@ function switchPage(p){
   const titles={dashboard:'Executive overview',events:'Event booking',requisitions:'Requisitions',staff:'HR and staff',devices:'Approved phones',park:'Amusement park',payroll:'Payroll'};
   if(p==='dashboard')renderDashboard();
   document.getElementById('pageTitle').textContent=titles[p]||'Event Booking';
+  if(p==='park')document.getElementById('pageTitle').textContent=(parkTabsFor(S.role).find(t=>t[0]===parkTab)||[0,'Amusement park'])[1];
   if(p==='events'){showMapSection(S.role==='admin'||S.role==='md');}
   else{showMapSection(false);}
   if(p==='requisitions'){
@@ -1479,6 +1482,7 @@ function updateNavForRole(role){
   if(navDev)navDev.style.display=(role==='admin'||role==='md')?'':'none';
   const navPark=document.getElementById('navPark');
   if(navPark)navPark.style.display=(role==='admin'||role==='md'||isParkOnly(role))?'':'none';
+  renderParkNav(role);
   if(isParkOnly(role)){const nr=document.querySelector('.nav-item[data-page="requisitions"]');if(nr)nr.style.display='none';}
   const navPay=document.getElementById('navPayroll');
   if(navPay)navPay.style.display=(role==='admin'||role==='md')?'':'none';
@@ -2791,15 +2795,11 @@ function renderPark(){
   const{rides,current,final,sum}=parkState;
   // Tabs. Park manager: Ticketing, Sales, Sales records, Trace tickets, Ride prices, Discounted items,
   // Bundles, What sellers see. Others see the ones they may read.
-  const tabs=[];
-  if(parkCanEdit(S.role))tabs.push(['ticketing','Ticketing']);
-  if(parkSeesTakings(S.role))tabs.push(['sales','Sales'],['records','Sales records']);
-  tabs.push(['tickets','Trace tickets'],['prices','Ride prices'],['items','Discounted items'],['bundles','Bundles']);
-  if(parkCanEdit(S.role))tabs.push(['sellers','What sellers see']);
+  const tabs=parkTabsFor(S.role);
   if(!tabs.some(t=>t[0]===parkTab))parkTab=tabs[0][0];
   const r=(k,l)=>`<button class="btn-ghost${parkRange===k?' on':''}" onclick="parkRange='${k}';loadParkPage()">${l}</button>`;
   const rangeBar=`<div class="park-range">${r('today','Today')}${r('week','Last 7 days')}${r('month','This month')}</div>`;
-  let h=`<div class="req-tabs" style="margin-bottom:26px">${tabs.map(([k,l])=>`<button class="req-tab${parkTab===k?' active':''}" onclick="parkOpenTab('${k}')">${l}</button>`).join('')}</div>`;
+  let h='';
   if(['items','bundles','sellers'].includes(parkTab)&&!parkState.pmReady){
     body.innerHTML=h+`<div class="empty-req"><i class="ph-light ph-ticket"></i><div class="t">Not set up yet</div><p>Run <b>migration_park_manager.sql</b> once in the Supabase SQL Editor, then reload this page.</p></div>`;return;}
   if(parkTab==='ticketing'){body.innerHTML=h+parkTicketingHtml();return;}
@@ -2860,7 +2860,24 @@ function renderPark(){
   body.innerHTML=h;
 }
 const parkNum=v=>Number(String(v||'').replace(/[^0-9]/g,''));
-function parkOpenTab(k){parkTab=k;if(k==='records'&&!parkRecords)parkLoadRecords();renderPark();}
+// The park's sections, one sidebar entry each. Park manager: all of them; others the ones they may read.
+const PARK_TAB_ICON={ticketing:'ticket',sales:'chart-line-up',records:'receipt',tickets:'magnifying-glass',prices:'tag',items:'percent',bundles:'package',sellers:'eye'};
+function parkTabsFor(role){
+  const t=[];
+  if(parkCanEdit(role))t.push(['ticketing','Ticketing']);
+  if(parkSeesTakings(role))t.push(['sales','Sales'],['records','Sales records']);
+  t.push(['tickets','Trace tickets'],['prices','Ride prices'],['items','Discounted items'],['bundles','Bundles']);
+  if(parkCanEdit(role))t.push(['sellers','What sellers see']);
+  return t;
+}
+function renderParkNav(role){
+  const el=document.getElementById('navPark');if(!el)return;
+  el.innerHTML=`<div class="nav-sec-lbl">Amusement park</div>`+parkTabsFor(role).map(([k,l])=>`<div class="nav-item${S.page==='park'&&parkTab===k?' active':''}" data-page="park:${k}" onclick="switchPage('park:${k}');closeMobSidebar()">
+    <div class="nav-icon"><i class="ph-light ph-${PARK_TAB_ICON[k]}"></i></div><div class="nav-txt"><span>${l}</span></div></div>`).join('');
+  // Park-only roles have nothing under "Operations"
+  const op=document.querySelector('.sb-nav > .nav-sec-lbl');if(op)op.style.display=isParkOnly(role)?'none':'';
+}
+function parkOpenTab(k){switchPage('park:'+k);}
 // A ride, item or bundle: is it on the tills right now?
 function parkShownState(x){
   const now=Date.now();
@@ -2918,7 +2935,7 @@ function parkRecordsHtml(){
     <table class="park-tbl"><tr><th>Time</th><th>Sold by</th><th>Tickets</th><th>Payment</th><th class="n">Total</th></tr>
     ${s.map(x=>`<tr><td style="white-space:nowrap">${parkTime(x.soldAt)}<div style="font-size:12.5px;color:var(--muted)">Till ${esc(String(x.till).replace(/^T/,''))}</div></td>
       <td>${esc(x.soldBy)}</td>
-      <td>${x.tickets.map(t=>`<div><button class="pt-link" onclick="parkTab='tickets';renderPark();parkFindTicket('${esc(t.ticketNo)}')">${esc(t.ticketNo)}</button> ${esc(t.ride)}${t.printStatus!=='printed'?' '+ptChip(PT_PRINT[t.printStatus]||[t.printStatus]):''}</div>`).join('')}</td>
+      <td>${x.tickets.map(t=>`<div><button class="pt-link" onclick="parkOpenTab('tickets');parkFindTicket('${esc(t.ticketNo)}')">${esc(t.ticketNo)}</button> ${esc(t.ride)}${t.printStatus!=='printed'?' '+ptChip(PT_PRINT[t.printStatus]||[t.printStatus]):''}</div>`).join('')}</td>
       <td>${esc(PT_TENDER[x.tender]||x.tender)}</td><td class="n">${nairaFull(x.total)}</td></tr>`).join('')}</table>`;
 }
 
