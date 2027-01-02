@@ -91,6 +91,7 @@ export function SignIn({ tillId, onHoldStart, onHoldEnd }: Props) {
             {busy ? 'Signing in…' : 'Sign in'}
           </button>
           <p className="help">No account, or forgot your password? Ask Admin to set it up on the Staff page of the portal.</p>
+          {WEB && <p className="help"><a href="../events.html">← Back to the Bridge Waters portal</a></p>}
         </form>
         <div className="signin-foot">
           <span className="till" onPointerDown={onHoldStart} onPointerUp={onHoldEnd} onPointerLeave={onHoldEnd}>

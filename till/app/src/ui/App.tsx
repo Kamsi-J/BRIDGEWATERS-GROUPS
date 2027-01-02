@@ -241,7 +241,7 @@ export function App() {
         )}
         <SyncPill onOpen={() => void sync()} />
         <span className="pill">{usingSimulator ? 'Printer: simulator' : `Printer: ${printer.name}`}</span>
-        {WEB && <a className="pill" href="../events.html" title="Back to the staff portal">Portal</a>}
+        {WEB && <a className="pill back" href="../events.html" title="Back to the Bridge Waters portal. The till stays signed in.">← Back to portal</a>}
         <span className="who">
           <span>Selling: <strong>{cashier.name}</strong></span>
           <button disabled={ticketCount > 0 || modal.kind !== 'none'} title={ticketCount > 0 ? 'Finish or clear the order first' : undefined}

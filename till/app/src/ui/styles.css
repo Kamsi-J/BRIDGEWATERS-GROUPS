@@ -41,6 +41,8 @@ input { font: inherit; }
 .topbar .till { color: var(--muted); font-size: 13px; white-space: nowrap; }
 .pill { font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: var(--r); background: var(--canvas); color: var(--ink-2); border: 1px solid var(--line); white-space: nowrap; }
 .pill.warn { background: #f6e3b4; color: #5a3d00; border-color: #e8cf8c; }
+.pill.back { text-decoration: none; font-weight: 600; color: var(--ink); cursor: pointer; }
+.pill.back:hover { border-color: var(--ink-2); }
 button.pill:hover { border-color: var(--ink-2); }
 .spacer { flex: 1; }
 
