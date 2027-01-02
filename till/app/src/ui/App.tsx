@@ -3,7 +3,9 @@ import { db, getTillId, pricesAreFinal, requestPersistentStorage, seedIfEmpty } 
 import { activeRides, createSale, currentPrices, ticketsFor } from '../db/sales';
 import { naira } from '../domain/catalog';
 import { onCatalogChange, syncOnce } from '../sync/sync';
-import { supabaseRemote } from '../sync/supabase';
+import { supabaseAuth, supabaseRemote } from '../sync/supabase';
+import { confirmOnline, getCashier, onCashier, restoreCashier, signOut, type Cashier } from '../auth/auth';
+import { SignIn } from './SignIn';
 import { SyncPill } from './SyncPill';
 import type { OrderQuantities, Price, Ride, Tender } from '../domain/types';
 import { recoverOnStartup } from '../print/runner';
@@ -44,6 +46,8 @@ export function App() {
   const [attention, setAttention] = useState<string[]>([]);
   const [pricesFinal, setPricesFinal] = useState(false);
   const [updateReady, setUpdateReady] = useState<string | null>(null);
+  const [cashier, setCashier] = useState<Cashier | null>(getCashier());
+  useEffect(() => onCashier(setCashier), []);
 
   const refreshCounts = useCallback(async () => {
     const open = await db.sales.where('printStatus').equals('needs_attention').sortBy('createdAtDevice');
@@ -58,6 +62,7 @@ export function App() {
       await printer.open();
       const [r, p, t, f] = await Promise.all([activeRides(), currentPrices(), getTillId(), pricesAreFinal()]);
       setRides(r); setPrices(p); setTillId(t); setPricesFinal(f);
+      await restoreCashier(supabaseAuth);
       const unfinished = await recoverOnStartup(printer);
       await refreshCounts();
       setReady(true);
@@ -84,7 +89,9 @@ export function App() {
     setPaying(true); setPayError(null);
     try {
       // Saved to disk first. Only then does anything print.
-      const { sale, tickets } = await createSale({ quantities: qty, tender, cashTendered });
+      const { sale, tickets } = await createSale({
+        quantities: qty, tender, cashTendered, cashier: cashier ? { userId: cashier.userId, name: cashier.name } : null,
+      });
       setQty({});
       setLastSale({ id: sale.id, count: tickets.length, first: tickets[0].serialNo, last: tickets[tickets.length - 1].serialNo });
       setModal({ kind: 'print', saleId: sale.id, autoStart: true });
@@ -107,6 +114,8 @@ export function App() {
   const sync = useCallback(async () => {
     const t = await getTillId();
     setTillId(t);
+    // Signed in offline earlier: now there may be internet to confirm the password with Supabase.
+    if (navigator.onLine) await confirmOnline(supabaseAuth);
     await syncOnce(supabaseRemote, { tillId: t, label: `Oakland till ${t.replace(/^T/, '')}`, online: navigator.onLine });
   }, []);
   useEffect(() => {
@@ -155,6 +164,21 @@ export function App() {
 
   if (!ready) return <div className="app"><div className="topbar"><Brand /></div></div>;
 
+  const exitModal = modal.kind === 'exit' && <SupervisorExit onCancel={() => setModal({ kind: 'none' })} onChanged={() => void sync()} />;
+  const updateModal = modal.kind === 'update' && (
+    <UpdateModal version={modal.version} onLater={() => { setUpdateReady(null); setModal({ kind: 'none' }); }} />
+  );
+
+  if (!cashier) {
+    return (
+      <>
+        <SignIn tillId={tillId} onHoldStart={startHold} onHoldEnd={endHold} />
+        {exitModal}
+        {updateModal}
+      </>
+    );
+  }
+
   return (
     <div className="app">
       <div className="topbar">
@@ -170,6 +194,11 @@ export function App() {
         )}
         <SyncPill onOpen={() => void sync()} />
         <span className="pill">{usingSimulator ? 'Printer: simulator' : `Printer: ${printer.name}`}</span>
+        <span className="who">
+          <span>Selling: <strong>{cashier.name}</strong></span>
+          <button disabled={ticketCount > 0 || modal.kind !== 'none'} title={ticketCount > 0 ? 'Finish or clear the order first' : undefined}
+            onClick={() => { setLastSale(null); void signOut(supabaseAuth); }}>Sign out</button>
+        </span>
       </div>
 
       <div className="main">
@@ -243,10 +272,8 @@ export function App() {
         <ProblemModal saleId={modal.saleId} onCancel={() => setModal({ kind: 'none' })}
           onReprint={() => setModal({ kind: 'print', saleId: modal.saleId, autoStart: true })} />
       )}
-      {modal.kind === 'update' && (
-        <UpdateModal version={modal.version} onLater={() => { setUpdateReady(null); setModal({ kind: 'none' }); }} />
-      )}
-      {modal.kind === 'exit' && <SupervisorExit onCancel={() => setModal({ kind: 'none' })} onConnected={() => void sync()} />}
+      {updateModal}
+      {exitModal}
       {usingSimulator && <SimulatorPanel />}
     </div>
   );

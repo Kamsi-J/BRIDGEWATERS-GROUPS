@@ -33,6 +33,9 @@ export interface Sale {
   /** Goes up on every local change; an upload only marks the sale synced if nothing changed meanwhile. */
   rev: number;
   createdAtDevice: string;
+  /** The sales person signed in when it was sold (their Supabase user id and name). Older sales have none. */
+  soldBy?: string | null;
+  soldByName?: string | null;
 }
 
 export interface SaleLine {

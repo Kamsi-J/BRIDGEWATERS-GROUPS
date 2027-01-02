@@ -42,7 +42,7 @@ export interface TicketPrintData {
   of: number;          // tickets in the order
   tillId: string;
   printedAt: Date;
-  /** Who sold it. Sign-in arrives in phase 3; until then the till's name is printed. */
+  /** Who sold it (the signed-in sales person). Sales from before sign-in print the till's name. */
   cashier?: string;
   reprint?: boolean;
   /** Tests and the simulator leave the logo out. */
