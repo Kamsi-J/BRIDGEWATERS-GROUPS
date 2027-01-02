@@ -52,7 +52,7 @@ export function SignIn({ tillId, onHoldStart, onHoldEnd }: Props) {
             <div className="kind">Amusement Park</div>
           </div>
         </div>
-        <h1>Ticket till</h1>
+        <h1>Ticketing</h1>
         <p>Sign in with your work email and password to start selling. Every ticket you sell carries your name.</p>
         <div className="signin-group">
           <img src="/brand/bridgewaters-white.png" alt="Bridge Waters" />
